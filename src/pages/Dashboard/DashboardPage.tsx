@@ -1,24 +1,408 @@
-import React from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { LogOut } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  RotateCw,
+  Plus,
+  KeyRound,
+} from 'lucide-react';
+import { apiRequest } from '../../services/api';
+import { Sidebar } from '../../components/layout/Sidebar';
+import { RightSidebar } from '../../components/layout/RightSidebar';
+import { ComposerCard } from '../../components/dashboard/ComposerCard';
+import { AnonymousCard } from '../../components/dashboard/AnonymousCard';
+import { CapsuleCard } from '../../components/dashboard/CapsuleCard';
+import { CreateCapsuleModal } from '../../components/dashboard/CreateCapsuleModal';
+import { JoinCapsuleModal } from '../../components/dashboard/JoinCapsuleModal';
+import { CapsuleDetailsModal } from '../../components/dashboard/CapsuleDetailsModal';
+import type {
+  AnonymousCapsule,
+  CapsuleItem,
+  Emoticon,
+  Pagination,
+} from '../../types';
 
 export const DashboardPage: React.FC = () => {
-  const { logout } = useAuth();
+
+  // Navigation tab: 'wall' (Anonymous Wall) | 'capsules' (Time Capsules)
+  const [activeTab, setActiveTab] = useState<'wall' | 'capsules'>('wall');
+
+  // Search & Mood filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMoodFilter, setSelectedMoodFilter] = useState<number | null>(null);
+
+  // Data states
+  const [emoticons, setEmoticons] = useState<Emoticon[]>([]);
+  const [anonymousItems, setAnonymousItems] = useState<AnonymousCapsule[]>([]);
+  const [capsuleItems, setCapsuleItems] = useState<CapsuleItem[]>([]);
+  const [wallLoading, setWallLoading] = useState(false);
+  const [capsulesLoading, setCapsulesLoading] = useState(false);
+  const [wallPagination, setWallPagination] = useState<Pagination | null>(null);
+
+  // Modals state
+  const [isCreateCapsuleOpen, setIsCreateCapsuleOpen] = useState(false);
+  const [isJoinCapsuleOpen, setIsJoinCapsuleOpen] = useState(false);
+  const [selectedCapsuleId, setSelectedCapsuleId] = useState<number | null>(null);
+
+  // 1. Fetch Emoticons
+  const fetchEmoticons = useCallback(async () => {
+    try {
+      const res = await apiRequest<Emoticon[]>('/anonymous-capsule/list-emoticon');
+      setEmoticons(res.data || []);
+    } catch (err) {
+      console.error('Failed to load emoticons:', err);
+    }
+  }, []);
+
+  // 2. Fetch Anonymous Wall feed
+  const fetchAnonymousWall = useCallback(async (page = 1) => {
+    setWallLoading(true);
+    try {
+      const res = await apiRequest<{
+        items: AnonymousCapsule[];
+        pagination: Pagination;
+      }>(`/anonymous-capsule?page=${page}&limit=10`);
+
+      if (res.data) {
+        if (page === 1) {
+          setAnonymousItems(res.data.items || []);
+        } else {
+          setAnonymousItems((prev) => [...prev, ...(res.data.items || [])]);
+        }
+        setWallPagination(res.data.pagination || null);
+      }
+    } catch (err) {
+      console.error('Failed to load anonymous capsules:', err);
+    } finally {
+      setWallLoading(false);
+    }
+  }, []);
+
+  // 3. Fetch Time Capsules
+  const fetchCapsules = useCallback(async () => {
+    setCapsulesLoading(true);
+    try {
+      const res = await apiRequest<{
+        items: CapsuleItem[];
+        pagination: Pagination;
+      }>('/capsules?page=1&limit=20');
+
+      if (res.data) {
+        setCapsuleItems(res.data.items || []);
+      }
+    } catch (err) {
+      console.error('Failed to load capsules:', err);
+    } finally {
+      setCapsulesLoading(false);
+    }
+  }, []);
+
+  // Initial load
+  useEffect(() => {
+    fetchEmoticons();
+    fetchAnonymousWall(1);
+    fetchCapsules();
+  }, [fetchEmoticons, fetchAnonymousWall, fetchCapsules]);
+
+  // Refresh handler
+  const handleRefresh = () => {
+    if (activeTab === 'wall') {
+      fetchAnonymousWall(1);
+    } else {
+      fetchCapsules();
+    }
+  };
+
+  // Filter anonymous items
+  const filteredAnonymousItems = anonymousItems.filter((item) => {
+    const matchesSearch =
+      !searchQuery.trim() ||
+      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.content.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesMood =
+      selectedMoodFilter === null || item.emoticons_id === selectedMoodFilter;
+
+    return matchesSearch && matchesMood;
+  });
+
+  // Filter capsules
+  const filteredCapsuleItems = capsuleItems.filter((item) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      item.capsule.name.toLowerCase().includes(q) ||
+      item.capsule.unique_id.toLowerCase().includes(q) ||
+      (item.capsule.description && item.capsule.description.toLowerCase().includes(q))
+    );
+  });
 
   return (
-    <div className="min-h-screen bg-[#F6F0E7] flex flex-col items-center justify-center p-6 relative">
-      <h1 className="font-serif text-3xl font-medium text-[#292747]">
-        Dashboard
-      </h1>
+    <div className="min-h-screen bg-[#FDFBF7] text-[#292747]">
+      {/* 3-Column Full-Width Container */}
+      <div className="w-full flex min-h-screen">
+        {/* Column 1: Left Navigation Sidebar */}
+        <Sidebar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          onOpenCreateCapsule={() => setIsCreateCapsuleOpen(true)}
+          onOpenJoinCapsule={() => setIsJoinCapsuleOpen(true)}
+        />
 
-      <button
-        type="button"
-        onClick={logout}
-        className="mt-6 px-4 py-2 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-xs font-medium text-[#64617E] hover:text-[#292747] flex items-center gap-1.5 transition-colors cursor-pointer"
-      >
-        <LogOut className="w-3.5 h-3.5" /> Keluar
-      </button>
+        {/* Column 2: Center Feed Stream */}
+        <main className="flex-1 min-w-0 min-h-screen border-r border-[#E8DFD3] bg-[#FDFBF7] flex flex-col">
+          {/* Sticky Feed Header */}
+          <header className="sticky top-0 z-20 backdrop-blur-md bg-[#FDFBF7]/90 border-b border-[#E8DFD3] select-none">
+            <div className="px-4 py-3.5 flex items-center justify-between">
+              <div>
+                <h1 className="font-serif text-xl sm:text-2xl font-medium tracking-wide text-[#292747]">
+                  {activeTab === 'wall' ? 'Anonymous Wall' : 'Time Capsules'}
+                </h1>
+                <p className="text-[11px] text-[#64617E]">
+                  {activeTab === 'wall'
+                    ? 'Unsaid thoughts whispered to the world'
+                    : 'Personal and shared sealed vaults'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRefresh}
+                title="Refresh Stream"
+                className="p-2 rounded-full hover:bg-[#FAF6F0] text-[#64617E] hover:text-[#292747] transition-all cursor-pointer active:rotate-180"
+              >
+                <RotateCw
+                  className={`w-4 h-4 ${
+                    wallLoading || capsulesLoading ? 'animate-spin' : ''
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Segmented Tabs (Twitter "For you" / "Following" style) */}
+            <div className="flex border-t border-[#E8DFD3]/60">
+              <button
+                type="button"
+                onClick={() => setActiveTab('wall')}
+                className={`flex-1 py-3 text-center text-xs sm:text-sm font-medium transition-colors relative cursor-pointer ${
+                  activeTab === 'wall'
+                    ? 'text-[#292747] font-semibold'
+                    : 'text-[#64617E] hover:bg-[#FAF6F0]'
+                }`}
+              >
+                <span>Anonymous Wall</span>
+                {activeTab === 'wall' && (
+                  <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('capsules')}
+                className={`flex-1 py-3 text-center text-xs sm:text-sm font-medium transition-colors relative cursor-pointer ${
+                  activeTab === 'capsules'
+                    ? 'text-[#292747] font-semibold'
+                    : 'text-[#64617E] hover:bg-[#FAF6F0]'
+                }`}
+              >
+                <span>My Capsules ({capsuleItems.length})</span>
+                {activeTab === 'capsules' && (
+                  <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
+                )}
+              </button>
+            </div>
+          </header>
+
+          {/* Active Filter Bar (if searching or filtering mood) */}
+          {(searchQuery.trim() || selectedMoodFilter !== null) && (
+            <div className="px-4 py-2 bg-[#FAF6F0] border-b border-[#E8DFD3] flex items-center justify-between text-xs text-[#64617E]">
+              <div className="flex items-center gap-2 truncate">
+                <span className="font-medium text-[#292747]">Filter aktif:</span>
+                {searchQuery && (
+                  <span className="bg-white border border-[#E8DFD3] px-2 py-0.5 rounded-md truncate">
+                    Pencarian: "{searchQuery}"
+                  </span>
+                )}
+                {selectedMoodFilter && (
+                  <span className="bg-[#DCD0E9]/40 border border-[#DCD0E9] px-2 py-0.5 rounded-md">
+                    Mood: {emoticons.find((e) => e.id === selectedMoodFilter)?.name}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedMoodFilter(null);
+                }}
+                className="text-[11px] text-[#7967AA] hover:underline shrink-0 ml-2 cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          )}
+
+          {/* Tab 1: Anonymous Wall */}
+          {activeTab === 'wall' && (
+            <div>
+              {/* Composer Box (Twitter "What's happening?" box) */}
+              <ComposerCard
+                emoticons={emoticons}
+                onPostSuccess={() => fetchAnonymousWall(1)}
+                onRequestCreateCapsule={() => setIsCreateCapsuleOpen(true)}
+              />
+
+              {/* Feed Items */}
+              {wallLoading && anonymousItems.length === 0 ? (
+                <div className="py-16 text-center text-[#64617E] text-xs space-y-2">
+                  <div className="w-8 h-8 rounded-full border-2 border-[#5E7A63] border-t-transparent animate-spin mx-auto" />
+                  <p>Memuat bisikan cerita...</p>
+                </div>
+              ) : filteredAnonymousItems.length === 0 ? (
+                <div className="py-20 px-6 text-center space-y-3">
+                  <div className="text-3xl select-none">🍃</div>
+                  <h3 className="font-serif text-lg font-medium text-[#292747]">
+                    Dinding Masih Sepi
+                  </h3>
+                  <p className="text-xs text-[#64617E] max-w-sm mx-auto leading-relaxed">
+                    Belum ada bisikan memori untuk kategori ini. Tulis cerita atau refleksi pertamamu di kotak atas!
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  {filteredAnonymousItems.map((item) => (
+                    <AnonymousCard key={item.id} item={item} />
+                  ))}
+
+                  {/* Load more if has next page */}
+                  {wallPagination?.has_next && (
+                    <div className="p-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          fetchAnonymousWall((wallPagination?.current_page || 1) + 1)
+                        }
+                        disabled={wallLoading}
+                        className="px-4 py-2 rounded-full border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs text-[#292747] font-medium transition-colors cursor-pointer"
+                      >
+                        {wallLoading ? 'Memuat...' : 'Muat Lebih Banyak Cerita'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 2: My Time Capsules */}
+          {activeTab === 'capsules' && (
+            <div>
+              {/* Action Banner for Capsules */}
+              <div className="p-4 sm:p-5 border-b border-[#E8DFD3] bg-[#FAF6F0]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif text-base font-medium text-[#292747]">
+                    Simpan Kenangan Bersama
+                  </h3>
+                  <p className="text-xs text-[#64617E] mt-0.5">
+                    Buat kapsul waktu terkunci bersama sahabat, atau bergabung ke kapsul yang ada.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsJoinCapsuleOpen(true)}
+                    className="px-3.5 py-2 rounded-xl border border-[#E8DFD3] bg-white hover:bg-[#FAF6F0] text-xs font-medium text-[#292747] flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-[#7967AA]" />
+                    <span>Join Kapsul</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateCapsuleOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Buat Kapsul</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Capsules List */}
+              {capsulesLoading && capsuleItems.length === 0 ? (
+                <div className="py-16 text-center text-[#64617E] text-xs space-y-2">
+                  <div className="w-8 h-8 rounded-full border-2 border-[#5E7A63] border-t-transparent animate-spin mx-auto" />
+                  <p>Memeriksa kapsul kenanganmu...</p>
+                </div>
+              ) : filteredCapsuleItems.length === 0 ? (
+                <div className="py-20 px-6 text-center space-y-3">
+                  <div className="text-3xl select-none">⏳</div>
+                  <h3 className="font-serif text-lg font-medium text-[#292747]">
+                    Belum Ada Time Capsule
+                  </h3>
+                  <p className="text-xs text-[#64617E] max-w-sm mx-auto leading-relaxed">
+                    Kamu belum memiliki atau mengikuti kapsul waktu. Mulai buat kapsul kenangan untuk masa depan bersama orang terdekat!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateCapsuleOpen(true)}
+                    className="mt-2 px-4 py-2 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Buat Kapsul Pertama
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  {filteredCapsuleItems.map((item) => (
+                    <CapsuleCard
+                      key={item.capsule.id}
+                      item={item}
+                      onOpenDetails={(id) => setSelectedCapsuleId(id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+
+        {/* Column 3: Right Sidebar (Widgets & Trends) */}
+        <RightSidebar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          emoticons={emoticons}
+          selectedMoodFilter={selectedMoodFilter}
+          onSelectMoodFilter={setSelectedMoodFilter}
+          capsules={capsuleItems}
+          onOpenCapsuleDetails={(id) => setSelectedCapsuleId(id)}
+          onOpenCreateCapsule={() => setIsCreateCapsuleOpen(true)}
+        />
+      </div>
+
+      {/* Modals */}
+      <CreateCapsuleModal
+        isOpen={isCreateCapsuleOpen}
+        onClose={() => setIsCreateCapsuleOpen(false)}
+        onSuccess={() => {
+          fetchCapsules();
+          setActiveTab('capsules');
+        }}
+      />
+
+      <JoinCapsuleModal
+        isOpen={isJoinCapsuleOpen}
+        onClose={() => setIsJoinCapsuleOpen(false)}
+        onSuccess={() => {
+          fetchCapsules();
+          setActiveTab('capsules');
+        }}
+      />
+
+      <CapsuleDetailsModal
+        capsuleId={selectedCapsuleId}
+        isOpen={selectedCapsuleId !== null}
+        onClose={() => setSelectedCapsuleId(null)}
+        onUpdate={() => fetchCapsules()}
+        emoticons={emoticons}
+      />
     </div>
   );
 };
-
