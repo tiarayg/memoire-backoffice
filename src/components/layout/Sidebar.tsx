@@ -5,12 +5,15 @@ import {
   LogOut,
   Plus,
   Feather,
+  Smile,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
+export type DashboardTab = 'wall' | 'capsules' | 'emoticons';
+
 interface SidebarProps {
-  activeTab: 'wall' | 'capsules';
-  onSelectTab: (tab: 'wall' | 'capsules') => void;
+  activeTab: DashboardTab;
+  onSelectTab: (tab: DashboardTab) => void;
   onOpenCreateCapsule: () => void;
   onOpenJoinCapsule: () => void;
 }
@@ -85,6 +88,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <KeyRound className="w-5 h-5 shrink-0 text-[#7967AA]" />
             <span className="hidden xl:inline">Join Capsule</span>
           </button>
+
+          {/* Admin Only: Emoticons Management */}
+          {user?.is_admin && (
+            <button
+              type="button"
+              onClick={() => onSelectTab('emoticons')}
+              className={`w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-3 rounded-full text-sm font-medium transition-colors cursor-pointer ${activeTab === 'emoticons'
+                  ? 'bg-[#FAF6F0] text-[#292747] font-semibold shadow-2xs border border-[#E8DFD3]'
+                  : 'text-[#64617E] hover:bg-[#FAF6F0] hover:text-[#292747]'
+                }`}
+            >
+              <Smile
+                className={`w-5 h-5 shrink-0 ${activeTab === 'emoticons' ? 'text-[#7967AA]' : ''
+                  }`}
+              />
+              <span className="hidden xl:inline">Manage Moods</span>
+              <span className="hidden xl:inline ml-auto text-[10px] px-2 py-0.5 rounded-full bg-[#DCD0E9]/60 text-[#292747] font-semibold">
+                Admin
+              </span>
+            </button>
+          )}
         </nav>
 
         {/* Primary CTA */}

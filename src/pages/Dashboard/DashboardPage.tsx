@@ -5,7 +5,8 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
-import { Sidebar } from '../../components/layout/Sidebar';
+import { useAuth } from '../../context/AuthContext';
+import { Sidebar, type DashboardTab } from '../../components/layout/Sidebar';
 import { RightSidebar } from '../../components/layout/RightSidebar';
 import { ComposerCard } from '../../components/dashboard/ComposerCard';
 import { AnonymousCard } from '../../components/dashboard/AnonymousCard';
@@ -13,6 +14,7 @@ import { CapsuleCard } from '../../components/dashboard/CapsuleCard';
 import { CreateCapsuleModal } from '../../components/dashboard/CreateCapsuleModal';
 import { JoinCapsuleModal } from '../../components/dashboard/JoinCapsuleModal';
 import { CapsuleDetailsModal } from '../../components/dashboard/CapsuleDetailsModal';
+import { AdminEmoticonsPanel } from '../../components/dashboard/AdminEmoticonsPanel';
 import type {
   AnonymousCapsule,
   CapsuleItem,
@@ -21,9 +23,10 @@ import type {
 } from '../../types';
 
 export const DashboardPage: React.FC = () => {
+  const { user } = useAuth();
 
-  // Navigation tab: 'wall' (Anonymous Wall) | 'capsules' (Time Capsules)
-  const [activeTab, setActiveTab] = useState<'wall' | 'capsules'>('wall');
+  // Navigation tab: 'wall' (Anonymous Wall) | 'capsules' (Time Capsules) | 'emoticons' (Admin CRUD)
+  const [activeTab, setActiveTab] = useState<DashboardTab>('wall');
 
   // Search & Mood filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -154,12 +157,18 @@ export const DashboardPage: React.FC = () => {
             <div className="px-4 py-3.5 flex items-center justify-between">
               <div>
                 <h1 className="font-serif text-xl sm:text-2xl font-medium tracking-wide text-[#292747]">
-                  {activeTab === 'wall' ? 'Anonymous Wall' : 'Time Capsules'}
+                  {activeTab === 'wall'
+                    ? 'Anonymous Wall'
+                    : activeTab === 'capsules'
+                    ? 'Time Capsules'
+                    : 'Manage Moods'}
                 </h1>
                 <p className="text-[11px] text-[#64617E]">
                   {activeTab === 'wall'
                     ? 'Unsaid thoughts whispered to the world'
-                    : 'Personal and shared sealed vaults'}
+                    : activeTab === 'capsules'
+                    ? 'Personal and shared sealed vaults'
+                    : 'Admin panel for Memoire mood & emoticon options'}
                 </p>
               </div>
 
@@ -208,6 +217,23 @@ export const DashboardPage: React.FC = () => {
                   <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
                 )}
               </button>
+
+              {user?.is_admin && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('emoticons')}
+                  className={`flex-1 py-3 text-center text-xs sm:text-sm font-medium transition-colors relative cursor-pointer ${
+                    activeTab === 'emoticons'
+                      ? 'text-[#292747] font-semibold'
+                      : 'text-[#64617E] hover:bg-[#FAF6F0]'
+                  }`}
+                >
+                  <span>Manage Moods</span>
+                  {activeTab === 'emoticons' && (
+                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
+                  )}
+                </button>
+              )}
             </div>
           </header>
 
@@ -269,7 +295,15 @@ export const DashboardPage: React.FC = () => {
               ) : (
                 <div>
                   {filteredAnonymousItems.map((item) => (
-                    <AnonymousCard key={item.id} item={item} />
+                    <AnonymousCard
+                      key={item.id}
+                      item={item}
+                      onDeleted={(deletedId) =>
+                        setAnonymousItems((prev) =>
+                          prev.filter((entry) => entry.id !== deletedId)
+                        )
+                      }
+                    />
                   ))}
 
                   {/* Load more if has next page */}
@@ -361,6 +395,10 @@ export const DashboardPage: React.FC = () => {
                 </div>
               )}
             </div>
+          )}
+          {/* Tab 3: Admin Emoticons CRUD */}
+          {activeTab === 'emoticons' && user?.is_admin && (
+            <AdminEmoticonsPanel onEmoticonsChanged={fetchEmoticons} />
           )}
         </main>
 

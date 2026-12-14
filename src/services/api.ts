@@ -1,5 +1,19 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+export const UNAUTHORIZED_EVENT = 'memoire:unauthorized';
+
+function extractErrorMessage(json: any, status: number): string {
+  if (Array.isArray(json?.errors) && json.errors.length > 0) {
+    const detailed = json.errors
+      .map((err: any) => err?.msg || err?.message)
+      .filter(Boolean)
+      .join(' • ');
+    if (detailed) return detailed;
+  }
+
+  return json?.message || `Request failed with status ${status}`;
+}
+
 export async function apiRequest<T = any>(
   endpoint: string,
   options: RequestInit = {}
@@ -23,7 +37,13 @@ export async function apiRequest<T = any>(
   const json = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(json.message || `Request failed with status ${response.status}`);
+    if (response.status === 401 && !endpoint.startsWith('/auth/')) {
+      localStorage.removeItem('memoire_token');
+      localStorage.removeItem('memoire_user');
+      window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+    }
+
+    throw new Error(extractErrorMessage(json, response.status));
   }
 
   return json;
