@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   RotateCw,
   Plus,
@@ -30,6 +30,7 @@ export const DashboardPage: React.FC = () => {
 
   // Search & Mood filters
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedMoodFilter, setSelectedMoodFilter] = useState<number | null>(null);
 
   // Data states
@@ -39,11 +40,21 @@ export const DashboardPage: React.FC = () => {
   const [wallLoading, setWallLoading] = useState(false);
   const [capsulesLoading, setCapsulesLoading] = useState(false);
   const [wallPagination, setWallPagination] = useState<Pagination | null>(null);
+  const [wallVersion, setWallVersion] = useState(0);
+  const wallSeedRef = useRef<string>('');
 
   // Modals state
   const [isCreateCapsuleOpen, setIsCreateCapsuleOpen] = useState(false);
   const [isJoinCapsuleOpen, setIsJoinCapsuleOpen] = useState(false);
   const [selectedCapsuleId, setSelectedCapsuleId] = useState<number | null>(null);
+
+  // Debounce search query for server-side anonymous wall filtering
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // 1. Fetch Emoticons
   const fetchEmoticons = useCallback(async () => {
@@ -55,32 +66,66 @@ export const DashboardPage: React.FC = () => {
     }
   }, []);
 
-  // 2. Fetch Anonymous Wall feed
-  const fetchAnonymousWall = useCallback(async (page = 1) => {
-    setWallLoading(true);
-    try {
-      const res = await apiRequest<{
-        items: AnonymousCapsule[];
-        pagination: Pagination;
-      }>(`/anonymous-capsule?page=${page}&limit=10`);
-
-      if (res.data) {
-        if (page === 1) {
-          setAnonymousItems(res.data.items || []);
-        } else {
-          setAnonymousItems((prev) => [...prev, ...(res.data.items || [])]);
-        }
-        setWallPagination(res.data.pagination || null);
+  // 2. Fetch Anonymous Wall feed (server-side search, mood filter & seeded random pagination)
+  const fetchAnonymousWall = useCallback(
+    async (
+      page = 1,
+      opts?: { search?: string; emoticonId?: number | null; newSeed?: boolean }
+    ) => {
+      await Promise.resolve();
+      if (!wallSeedRef.current || opts?.newSeed) {
+        wallSeedRef.current = Math.random().toString(36).slice(2, 10);
       }
-    } catch (err) {
-      console.error('Failed to load anonymous capsules:', err);
-    } finally {
-      setWallLoading(false);
-    }
-  }, []);
+
+      const activeSearch = opts?.search ?? debouncedSearch;
+      const activeMood =
+        opts?.emoticonId !== undefined ? opts.emoticonId : selectedMoodFilter;
+
+      setWallLoading(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: '10',
+          seed: wallSeedRef.current,
+        });
+        if (activeSearch) {
+          params.set('search', activeSearch);
+        }
+        if (activeMood !== null) {
+          params.set('emoticon_id', String(activeMood));
+        }
+
+        const res = await apiRequest<{
+          items: AnonymousCapsule[];
+          pagination: Pagination;
+        }>(`/anonymous-capsule?${params.toString()}`);
+
+        if (res.data) {
+          const incoming = res.data.items || [];
+          if (page === 1) {
+            setAnonymousItems(incoming);
+            setWallVersion((v) => v + 1);
+          } else {
+            setAnonymousItems((prev) => {
+              const seen = new Set(prev.map((item) => item.id));
+              const uniqueNext = incoming.filter((item) => !seen.has(item.id));
+              return [...prev, ...uniqueNext];
+            });
+          }
+          setWallPagination(res.data.pagination || null);
+        }
+      } catch (err) {
+        console.error('Failed to load anonymous capsules:', err);
+      } finally {
+        setWallLoading(false);
+      }
+    },
+    [debouncedSearch, selectedMoodFilter]
+  );
 
   // 3. Fetch Time Capsules
   const fetchCapsules = useCallback(async () => {
+    await Promise.resolve();
     setCapsulesLoading(true);
     try {
       const res = await apiRequest<{
@@ -98,34 +143,54 @@ export const DashboardPage: React.FC = () => {
     }
   }, []);
 
-  // Initial load
+  // Initial load for emoticons & capsules
   useEffect(() => {
-    fetchEmoticons();
-    fetchAnonymousWall(1);
-    fetchCapsules();
-  }, [fetchEmoticons, fetchAnonymousWall, fetchCapsules]);
+    void Promise.resolve().then(() => {
+      void fetchEmoticons();
+      void fetchCapsules();
+    });
+  }, [fetchEmoticons, fetchCapsules]);
+
+  // Reload anonymous wall whenever search / mood filter changes
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      void fetchAnonymousWall(1);
+    });
+  }, [fetchAnonymousWall]);
 
   // Refresh handler
   const handleRefresh = () => {
     if (activeTab === 'wall') {
-      fetchAnonymousWall(1);
+      void fetchAnonymousWall(1, { newSeed: true });
     } else {
-      fetchCapsules();
+      void fetchCapsules();
     }
   };
 
-  // Filter anonymous items
-  const filteredAnonymousItems = anonymousItems.filter((item) => {
+  const handleAnonymousPostSuccess = (created?: AnonymousCapsule) => {
+    if (!created) {
+      void fetchAnonymousWall(1, { newSeed: true });
+      return;
+    }
+
+    const q = debouncedSearch.toLowerCase();
     const matchesSearch =
-      !searchQuery.trim() ||
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.content.toLowerCase().includes(searchQuery.toLowerCase());
-
+      !q ||
+      created.title.toLowerCase().includes(q) ||
+      created.content.toLowerCase().includes(q);
     const matchesMood =
-      selectedMoodFilter === null || item.emoticons_id === selectedMoodFilter;
+      selectedMoodFilter === null || created.emoticons_id === selectedMoodFilter;
 
-    return matchesSearch && matchesMood;
-  });
+    if (matchesSearch && matchesMood) {
+      setAnonymousItems((prev) => [
+        created,
+        ...prev.filter((item) => item.id !== created.id),
+      ]);
+      setWallPagination((prev) =>
+        prev ? { ...prev, total: prev.total + 1 } : prev
+      );
+    }
+  };
 
   // Filter capsules
   const filteredCapsuleItems = capsuleItems.filter((item) => {
@@ -272,7 +337,7 @@ export const DashboardPage: React.FC = () => {
               {/* Composer Box (Twitter "What's happening?" box) */}
               <ComposerCard
                 emoticons={emoticons}
-                onPostSuccess={() => fetchAnonymousWall(1)}
+                onPostSuccess={handleAnonymousPostSuccess}
                 onRequestCreateCapsule={() => setIsCreateCapsuleOpen(true)}
               />
 
@@ -282,7 +347,7 @@ export const DashboardPage: React.FC = () => {
                   <div className="w-8 h-8 rounded-full border-2 border-[#5E7A63] border-t-transparent animate-spin mx-auto" />
                   <p>Memuat bisikan cerita...</p>
                 </div>
-              ) : filteredAnonymousItems.length === 0 ? (
+              ) : anonymousItems.length === 0 ? (
                 <div className="py-20 px-6 text-center space-y-3">
                   <div className="text-3xl select-none">🍃</div>
                   <h3 className="font-serif text-lg font-medium text-[#292747]">
@@ -294,9 +359,9 @@ export const DashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <div>
-                  {filteredAnonymousItems.map((item) => (
+                  {anonymousItems.map((item) => (
                     <AnonymousCard
-                      key={item.id}
+                      key={`${item.id}-${wallVersion}`}
                       item={item}
                       onDeleted={(deletedId) =>
                         setAnonymousItems((prev) =>

@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Image as ImageIcon, Smile, X, Send } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import type { Emoticon } from '../../types';
+import type { AnonymousCapsule, Emoticon } from '../../types';
+
+const MAX_FILES = 5;
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 interface ComposerCardProps {
   emoticons: Emoticon[];
-  onPostSuccess: () => void;
+  onPostSuccess: (created?: AnonymousCapsule) => void;
   onRequestCreateCapsule: () => void;
 }
 
@@ -18,8 +21,8 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
   const { user } = useAuth();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [selectedEmoticonId, setSelectedEmoticonId] = useState<number>(
-    emoticons[0]?.id || 1
+  const [selectedEmoticonId, setSelectedEmoticonId] = useState<number | null>(
+    emoticons[0]?.id ?? null
   );
   const [showEmoticonPicker, setShowEmoticonPicker] = useState(false);
   const [images, setImages] = useState<File[]>([]);
@@ -27,55 +30,120 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const previewsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    previewsRef.current = imagePreviews;
+  }, [imagePreviews]);
+
+  useEffect(() => {
+    return () => {
+      previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  // Pastikan emoticon terpilih selalu valid terhadap daftar emoticon terbaru dari server
+  const activeEmoticonId =
+    selectedEmoticonId !== null &&
+    emoticons.some((e) => e.id === selectedEmoticonId)
+      ? selectedEmoticonId
+      : (emoticons[0]?.id ?? null);
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const selected = Array.from(e.target.files).slice(0, 5);
-      setImages(selected);
-      const urls = selected.map((file) => URL.createObjectURL(file));
-      setImagePreviews(urls);
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const incoming = Array.from(fileList);
+    e.target.value = '';
+    setError(null);
+
+    const oversized = incoming.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+    const validSize = incoming.filter((f) => f.size <= MAX_FILE_SIZE_BYTES);
+
+    const remainingSlots = MAX_FILES - images.length;
+    if (remainingSlots <= 0) {
+      setError(`Maksimal ${MAX_FILES} foto per cerita.`);
+      return;
+    }
+
+    const accepted = validSize.slice(0, remainingSlots);
+    const messages: string[] = [];
+
+    if (oversized.length > 0) {
+      messages.push(
+        `${oversized.length} file dilewati karena ukurannya melebihi 10 MB.`
+      );
+    }
+    if (validSize.length > remainingSlots) {
+      messages.push(
+        `Maksimal ${MAX_FILES} foto per cerita; hanya ${remainingSlots} foto tambahan yang dilampirkan.`
+      );
+    }
+    if (messages.length > 0) {
+      setError(messages.join(' '));
+    }
+
+    if (accepted.length > 0) {
+      const newUrls = accepted.map((file) => URL.createObjectURL(file));
+      setImages((prev) => [...prev, ...accepted]);
+      setImagePreviews((prev) => [...prev, ...newUrls]);
     }
   };
 
   const removeImage = (index: number) => {
-    const newFiles = images.filter((_, i) => i !== index);
-    const newUrls = imagePreviews.filter((_, i) => i !== index);
-    setImages(newFiles);
-    setImagePreviews(newUrls);
+    const targetUrl = imagePreviews[index];
+    if (targetUrl) {
+      URL.revokeObjectURL(targetUrl);
+    }
+    setImages((prev) => prev.filter((_, i) => i !== index));
+    setImagePreviews((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() || !title.trim() || !user) return;
+    if (activeEmoticonId === null) {
+      setError('Daftar mood belum tersedia. Muat ulang halaman atau hubungi admin.');
+      return;
+    }
+
     setError(null);
     setLoading(true);
 
     try {
       const formData = new FormData();
       formData.append('user_id', String(user.id));
-      formData.append('emoticon_id', String(selectedEmoticonId));
+      formData.append('emoticon_id', String(activeEmoticonId));
       formData.append('title', title.trim());
       formData.append('content', content.trim());
       images.forEach((img) => formData.append('images', img));
 
-      await apiRequest('/anonymous-capsule', {
+      const res = await apiRequest<AnonymousCapsule>('/anonymous-capsule', {
         method: 'POST',
         body: formData,
       });
 
+      imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       setTitle('');
       setContent('');
       setImages([]);
       setImagePreviews([]);
       setShowEmoticonPicker(false);
-      onPostSuccess();
-    } catch (err: any) {
-      setError(err.message || 'Gagal mengirim cerita ke dinding anonim.');
+      onPostSuccess(
+        res.data ? { ...res.data, is_liked: false } : undefined
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim cerita ke dinding anonim.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const currentEmoticon = emoticons.find((e) => e.id === selectedEmoticonId);
+  const currentEmoticon = emoticons.find((e) => e.id === activeEmoticonId);
 
   return (
     <div className="p-4 sm:p-5 border-b border-[#E8DFD3] bg-[#FDFBF7]">
@@ -137,10 +205,11 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
                       setSelectedEmoticonId(em.id);
                       setShowEmoticonPicker(false);
                     }}
-                    className={`px-2.5 py-1 rounded-full text-xs transition-colors cursor-pointer ${selectedEmoticonId === em.id
+                    className={`px-2.5 py-1 rounded-full text-xs transition-colors cursor-pointer ${
+                      activeEmoticonId === em.id
                         ? 'bg-[#7967AA] text-white font-medium'
                         : 'bg-white border border-[#E8DFD3] text-[#292747] hover:bg-[#FAF6F0]'
-                      }`}
+                    }`}
                   >
                     {em.name}
                   </button>
@@ -153,7 +222,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
           {imagePreviews.length > 0 && (
             <div className="flex flex-wrap gap-2 pt-2">
               {imagePreviews.map((url, i) => (
-                <div key={i} className="relative group">
+                <div key={url} className="relative group">
                   <img
                     src={url}
                     alt="preview"
@@ -175,10 +244,15 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
           <div className="flex items-center justify-between pt-2 border-t border-[#E8DFD3]/60">
             <div className="flex items-center gap-1.5 text-[#64617E]">
               <label
-                className="p-2 rounded-full hover:bg-[#FAF6F0] hover:text-[#292747] transition-colors cursor-pointer"
-                title="Lampirkan foto"
+                className="p-2 rounded-full hover:bg-[#FAF6F0] hover:text-[#292747] transition-colors cursor-pointer flex items-center gap-1"
+                title="Lampirkan foto (maks. 5 file, 10MB/file)"
               >
                 <ImageIcon className="w-4 h-4 text-[#7967AA]" />
+                {images.length > 0 && (
+                  <span className="text-[11px] font-medium text-[#7967AA]">
+                    {images.length}/{MAX_FILES}
+                  </span>
+                )}
                 <input
                   type="file"
                   accept="image/*"
@@ -201,7 +275,9 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
             <button
               type="submit"
-              disabled={loading || !title.trim() || !content.trim()}
+              disabled={
+                loading || !title.trim() || !content.trim() || activeEmoticonId === null
+              }
               className="px-4 py-2 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-40 disabled:pointer-events-none cursor-pointer active:scale-98"
             >
               <Send className="w-3.5 h-3.5" />

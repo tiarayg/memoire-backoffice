@@ -12,7 +12,7 @@ interface AnonymousCardProps {
 export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted }) => {
   const { user } = useAuth();
   const [likesCount, setLikesCount] = useState(item.likes_count || 0);
-  const [isLiked, setIsLiked] = useState(false);
+  const [isLiked, setIsLiked] = useState(Boolean(item.is_liked));
   const [likeLoading, setLikeLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -71,8 +71,10 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted })
         method: 'DELETE',
       });
       onDeleted?.(item.id);
-    } catch (err: any) {
-      setDeleteError(err.message || 'Gagal menghapus cerita.');
+    } catch (err: unknown) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Gagal menghapus cerita.'
+      );
       setConfirmDelete(false);
     } finally {
       setDeleteLoading(false);
