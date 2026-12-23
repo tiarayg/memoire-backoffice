@@ -1,11 +1,52 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export const UNAUTHORIZED_EVENT = 'memoire:unauthorized';
+const TOKEN_KEY = 'memoire_token';
+const USER_KEY = 'memoire_user';
 
-function extractErrorMessage(json: any, status: number): string {
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+}
+
+export function getStoredUser<T>(): T | null {
+  const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    return null;
+  }
+}
+
+export function saveStoredAuth<T>(token: string, user: T, remember = true): void {
+  const target = remember ? localStorage : sessionStorage;
+  const other = remember ? sessionStorage : localStorage;
+
+  other.removeItem(TOKEN_KEY);
+  other.removeItem(USER_KEY);
+
+  target.setItem(TOKEN_KEY, token);
+  target.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export function clearStoredAuth(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
+}
+
+interface ApiErrorPayload {
+  message?: string;
+  errors?: Array<{ msg?: string; message?: string }>;
+}
+
+function extractErrorMessage(json: ApiErrorPayload, status: number): string {
   if (Array.isArray(json?.errors) && json.errors.length > 0) {
     const detailed = json.errors
-      .map((err: any) => err?.msg || err?.message)
+      .map((err) => err?.msg || err?.message)
       .filter(Boolean)
       .join(' • ');
     if (detailed) return detailed;
@@ -14,11 +55,11 @@ function extractErrorMessage(json: any, status: number): string {
   return json?.message || `Request failed with status ${status}`;
 }
 
-export async function apiRequest<T = any>(
+export async function apiRequest<T = unknown>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<{ success: boolean; message: string; data: T }> {
-  const token = localStorage.getItem('memoire_token');
+  const token = getStoredToken();
   const headers = new Headers(options.headers || {});
 
   if (token && !headers.has('Authorization')) {
@@ -34,17 +75,24 @@ export async function apiRequest<T = any>(
     headers,
   });
 
-  const json = await response.json().catch(() => ({}));
+  const json = (await response.json().catch(() => ({}))) as ApiErrorPayload & {
+    success?: boolean;
+    message?: string;
+    data?: T;
+  };
 
   if (!response.ok) {
     if (response.status === 401 && !endpoint.startsWith('/auth/')) {
-      localStorage.removeItem('memoire_token');
-      localStorage.removeItem('memoire_user');
+      clearStoredAuth();
       window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
     }
 
     throw new Error(extractErrorMessage(json, response.status));
   }
 
-  return json;
+  return {
+    success: Boolean(json.success),
+    message: json.message || '',
+    data: json.data as T,
+  };
 }

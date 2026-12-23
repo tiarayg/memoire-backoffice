@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import type { User } from '../../types';
 
 declare global {
   interface Window {
@@ -67,17 +68,19 @@ export const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({
           }
           setLoading(true);
           try {
-            const res = await apiRequest<{ user: any; token: string }>(
+            const res = await apiRequest<{ user: User; token: string }>(
               '/auth/login-google',
               {
                 method: 'POST',
                 body: JSON.stringify({ token: response.credential }),
               }
             );
-            login(res.data.token, res.data.user);
+            login(res.data.token, res.data.user, true);
             navigate('/dashboard');
-          } catch (err: any) {
-            onError(err.message || 'Login dengan Google gagal.');
+          } catch (err: unknown) {
+            onError(
+              err instanceof Error ? err.message : 'Login dengan Google gagal.'
+            );
           } finally {
             setLoading(false);
           }

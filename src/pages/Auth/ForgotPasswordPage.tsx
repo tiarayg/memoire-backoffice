@@ -39,14 +39,15 @@ export const ForgotPasswordPage: React.FC = () => {
     try {
       const res = await apiRequest('/auth/forgot-password/email', {
         method: 'POST',
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
       setInfoMessage(res.message || 'Kode OTP telah dikirim ke email Anda.');
       setStep('otp');
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.message ||
-          'Gagal mengirim OTP. Pastikan konfigurasi SMTP email di server aktif.'
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim OTP. Pastikan konfigurasi SMTP email di server aktif.'
       );
     } finally {
       setLoading(false);
@@ -71,14 +72,16 @@ export const ForgotPasswordPage: React.FC = () => {
         '/auth/forgot-password/submit-otp',
         {
           method: 'POST',
-          body: JSON.stringify({ email: email.trim(), otp: otp.trim() }),
+          body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim() }),
         }
       );
       setResetToken(res.data.reset_token);
       setInfoMessage('OTP terverifikasi. Silakan buat password baru Anda.');
       setStep('reset');
-    } catch (err: any) {
-      setError(err.message || 'Kode OTP tidak valid atau sudah kedaluwarsa.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Kode OTP tidak valid atau sudah kedaluwarsa.'
+      );
     } finally {
       setLoading(false);
     }
@@ -113,8 +116,10 @@ export const ForgotPasswordPage: React.FC = () => {
       });
       setInfoMessage(res.message || 'Password berhasil diperbarui.');
       setStep('done');
-    } catch (err: any) {
-      setError(err.message || 'Gagal mereset password. Silakan ulangi proses.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal mereset password. Silakan ulangi proses.'
+      );
     } finally {
       setLoading(false);
     }

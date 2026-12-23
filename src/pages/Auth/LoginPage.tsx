@@ -4,6 +4,7 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
 import { GoogleLoginButton } from '../../components/auth/GoogleLoginButton';
+import type { User } from '../../types';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -22,15 +23,20 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await apiRequest<{ user: any; token: string }>('/auth/login', {
+      const res = await apiRequest<{ user: User; token: string }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
       });
 
-      login(res.data.token, res.data.user);
+      login(res.data.token, res.data.user, rememberMe);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.message || 'Gagal masuk. Periksa kembali email dan password Anda.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal masuk. Periksa kembali email dan password Anda.';
+      setError(message);
     } finally {
       setLoading(false);
     }
