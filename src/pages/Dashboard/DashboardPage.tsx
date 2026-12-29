@@ -206,7 +206,7 @@ export const DashboardPage: React.FC = () => {
     const q = debouncedSearch.toLowerCase();
     const matchesSearch =
       !q ||
-      created.title.toLowerCase().includes(q) ||
+      (created.title || '').toLowerCase().includes(q) ||
       created.content.toLowerCase().includes(q);
     const matchesMood =
       selectedMoodFilter === null || created.emoticons_id === selectedMoodFilter;

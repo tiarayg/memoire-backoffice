@@ -1,29 +1,73 @@
-import React, { useState } from 'react';
-import { Heart, Share2, Check, Trash2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Heart,
+  Share2,
+  Check,
+  Trash2,
+  Link2,
+  ExternalLink,
+  Copy,
+} from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { ImageLightbox } from '../common/ImageLightbox';
 import type { AnonymousCapsule } from '../../types';
 
 interface AnonymousCardProps {
   item: AnonymousCapsule;
   onDeleted?: (id: number) => void;
+  onRequireAuth?: () => void;
 }
 
-export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted }) => {
+export const AnonymousCard: React.FC<AnonymousCardProps> = ({
+  item,
+  onDeleted,
+  onRequireAuth,
+}) => {
   const { user } = useAuth();
   const [likesCount, setLikesCount] = useState(item.likes_count || 0);
   const [isLiked, setIsLiked] = useState(Boolean(item.is_liked));
   const [likeLoading, setLikeLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [showShareMenu, setShowShareMenu] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const canDelete = Boolean(user && (item.user_id === user.id || user.is_admin));
+  const shareMenuRef = useRef<HTMLDivElement>(null);
+
+  const canDelete = Boolean(
+    user && (item.user_id === user.id || user.is_admin)
+  );
+
+  const shareUrl = `${window.location.origin}/anonymous/${item.id}`;
+  const shareExcerpt =
+    item.content.length > 140
+      ? `${item.content.slice(0, 140).trim()}...`
+      : item.content;
+  const shareText = `"${shareExcerpt}" — Memoire Anonymous Wall`;
+
+  useEffect(() => {
+    if (!showShareMenu) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        shareMenuRef.current &&
+        !shareMenuRef.current.contains(event.target as Node)
+      ) {
+        setShowShareMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showShareMenu]);
 
   const handleToggleLike = async () => {
-    if (!user || likeLoading) return;
+    if (!user) {
+      onRequireAuth?.();
+      return;
+    }
+    if (likeLoading) return;
     setLikeLoading(true);
 
     // Optimistic UI
@@ -53,13 +97,44 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted })
     }
   };
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(
-      `"${item.title}" - Sebuah pesan rahasia di Memoire: ${item.content}`
-    );
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    await navigator.clipboard.writeText(shareUrl);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
   };
+
+  const handleNativeShare = async () => {
+    if (typeof navigator.share !== 'function') return;
+    try {
+      await navigator.share({
+        title: 'Memoire Anonymous Wall',
+        text: shareText,
+        url: shareUrl,
+      });
+      setShowShareMenu(false);
+    } catch {
+      // User cancelled native share sheet
+    }
+  };
+
+  const socialTargets = [
+    {
+      label: 'WhatsApp',
+      href: `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`,
+    },
+    {
+      label: 'X / Twitter',
+      href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`,
+    },
+    {
+      label: 'Telegram',
+      href: `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`,
+    },
+    {
+      label: 'Facebook',
+      href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`,
+    },
+  ];
 
   const handleDelete = async () => {
     if (!canDelete || deleteLoading) return;
@@ -92,7 +167,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted })
 
       {/* Main Content */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-2 mb-1">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-medium text-xs sm:text-sm text-[#292747]">
               An anonymous soul
@@ -107,32 +182,32 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted })
           )}
         </div>
 
-        <h3 className="font-serif text-base sm:text-lg font-medium text-[#292747] leading-snug mb-1.5">
-          {item.title}
-        </h3>
-
-        <p className="text-xs sm:text-sm text-[#4E4B66] leading-relaxed whitespace-pre-line mb-3 font-sans">
+        <p className="text-xs sm:text-sm text-[#292747]/90 leading-relaxed whitespace-pre-line mb-3 font-sans">
           {item.content}
         </p>
 
         {item.images && item.images.length > 0 && (
-          <div
-            className={`grid gap-2 mb-3 rounded-2xl overflow-hidden ${item.images.length === 1
-                ? 'grid-cols-1'
-                : item.images.length === 2
-                  ? 'grid-cols-2'
-                  : 'grid-cols-2 sm:grid-cols-3'
-              }`}
-          >
-            {item.images.map((img) => (
+          <div className="mb-3">
+            {item.images.length === 1 ? (
               <img
-                key={img.id}
-                src={img.img_url}
+                src={item.images[0].img_url}
                 alt="Story photo"
-                onClick={() => setPreviewImage(img.img_url)}
-                className="w-full h-44 object-cover rounded-xl border border-[#E8DFD3] hover:opacity-95 transition-opacity cursor-pointer"
+                onClick={() => setLightboxIndex(0)}
+                className="block w-auto max-w-full h-auto max-h-[520px] object-cover rounded-2xl border border-[#E8DFD3] hover:opacity-95 transition-opacity cursor-pointer"
               />
-            ))}
+            ) : (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {item.images.map((img, idx) => (
+                  <img
+                    key={img.id}
+                    src={img.img_url}
+                    alt="Story photo"
+                    onClick={() => setLightboxIndex(idx)}
+                    className="w-[calc(50%-0.25rem)] h-72 shrink-0 object-cover rounded-2xl border border-[#E8DFD3] hover:opacity-95 transition-opacity cursor-pointer"
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -142,50 +217,129 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted })
           </div>
         )}
 
-        {/* Action bar (Like, Share, Delete) */}
+        {/* Action bar (Like, Share Link, Delete) */}
         <div className="flex items-center justify-between pt-1 text-xs text-[#64617E]">
           <div className="flex items-center gap-6">
             <button
               type="button"
               onClick={handleToggleLike}
               disabled={likeLoading}
-              className={`flex items-center gap-1.5 transition-colors cursor-pointer group/like ${isLiked ? 'text-rose-600' : 'hover:text-rose-600'
-                }`}
+              className={`flex items-center gap-1.5 transition-colors cursor-pointer group/like ${
+                isLiked ? 'text-rose-600' : 'hover:text-rose-600'
+              }`}
             >
               <div
-                className={`p-1.5 rounded-full transition-colors ${isLiked ? 'bg-rose-50' : 'group-hover/like:bg-rose-50'
-                  }`}
+                className={`p-1.5 rounded-full transition-colors ${
+                  isLiked ? 'bg-rose-50' : 'group-hover/like:bg-rose-50'
+                }`}
               >
                 <Heart
-                  className={`w-4 h-4 transition-transform active:scale-125 ${isLiked ? 'fill-rose-500 text-rose-500' : ''
-                    }`}
+                  className={`w-4 h-4 transition-transform active:scale-125 ${
+                    isLiked ? 'fill-rose-500 text-rose-500' : ''
+                  }`}
                 />
               </div>
               <span className="font-medium text-xs">{likesCount}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleShare}
-              className="flex items-center gap-1.5 hover:text-[#7967AA] transition-colors cursor-pointer group/share"
-              title="Salin kutipan cerita"
-            >
-              <div className="p-1.5 rounded-full group-hover/share:bg-[#DCD0E9]/30 transition-colors">
-                {copied ? (
-                  <Check className="w-4 h-4 text-emerald-600" />
-                ) : (
+            {/* Share Menu Trigger */}
+            <div className="relative" ref={shareMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowShareMenu((prev) => !prev)}
+                className={`flex items-center gap-1.5 transition-colors cursor-pointer group/share ${
+                  showShareMenu ? 'text-[#7967AA]' : 'hover:text-[#7967AA]'
+                }`}
+                title="Bagikan link cerita ke media sosial"
+              >
+                <div
+                  className={`p-1.5 rounded-full transition-colors ${
+                    showShareMenu
+                      ? 'bg-[#DCD0E9]/40'
+                      : 'group-hover/share:bg-[#DCD0E9]/30'
+                  }`}
+                >
                   <Share2 className="w-4 h-4" />
-                )}
-              </div>
-              <span className="text-[11px]">{copied ? 'Tersalin' : 'Share'}</span>
-            </button>
+                </div>
+                <span className="text-[11px]">Bagikan</span>
+              </button>
+
+              {showShareMenu && (
+                <div className="absolute left-0 bottom-full mb-2 w-72 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD3] shadow-xl p-3 z-30 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[#292747] flex items-center gap-1.5">
+                      <Link2 className="w-3.5 h-3.5 text-[#7967AA]" />
+                      Bagikan Link Cerita
+                    </span>
+                  </div>
+
+                  {/* Link Box + Copy */}
+                  <div className="flex items-center gap-1.5 p-1.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3]">
+                    <input
+                      type="text"
+                      readOnly
+                      value={shareUrl}
+                      onClick={(e) => e.currentTarget.select()}
+                      className="flex-1 min-w-0 bg-transparent text-[11px] font-mono text-[#292747] focus:outline-none px-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCopyLink}
+                      className="shrink-0 px-2.5 py-1 rounded-lg bg-[#5E7A63] hover:bg-[#4E6752] text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      {copiedLink ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          <span>Tersalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Salin</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Social Links */}
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    {socialTargets.map((target) => (
+                      <a
+                        key={target.label}
+                        href={target.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setShowShareMenu(false)}
+                        className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FAF6F0] border border-[#E8DFD3] text-[11px] font-medium text-[#292747] flex items-center justify-between transition-colors"
+                      >
+                        <span>{target.label}</span>
+                        <ExternalLink className="w-3 h-3 text-[#64617E]" />
+                      </a>
+                    ))}
+                  </div>
+
+                  {typeof navigator !== 'undefined' &&
+                    typeof navigator.share === 'function' && (
+                      <button
+                        type="button"
+                        onClick={handleNativeShare}
+                        className="w-full py-1.5 rounded-xl border border-[#DCD0E9] bg-[#DCD0E9]/20 hover:bg-[#DCD0E9]/40 text-[11px] font-medium text-[#292747] transition-colors cursor-pointer"
+                      >
+                        Bagikan lewat Aplikasi Lain...
+                      </button>
+                    )}
+                </div>
+              )}
+            </div>
           </div>
 
           {canDelete && (
             <div className="flex items-center gap-1.5">
               {confirmDelete ? (
                 <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">
-                  <span className="text-[11px] text-rose-700 font-medium">Hapus?</span>
+                  <span className="text-[11px] text-rose-700 font-medium">
+                    Hapus?
+                  </span>
                   <button
                     type="button"
                     onClick={handleDelete}
@@ -219,17 +373,12 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({ item, onDeleted })
         </div>
       </div>
 
-      {previewImage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs cursor-zoom-out"
-          onClick={() => setPreviewImage(null)}
-        >
-          <img
-            src={previewImage}
-            alt="Preview full"
-            className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl"
-          />
-        </div>
+      {lightboxIndex !== null && item.images && item.images.length > 0 && (
+        <ImageLightbox
+          images={item.images}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
       )}
     </article>
   );

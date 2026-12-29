@@ -13,6 +13,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { ImageLightbox, type LightboxImageItem } from '../common/ImageLightbox';
 import type { CapsuleDetailsResponse, Emoticon } from '../../types';
 
 const MAX_FILES = 5;
@@ -36,7 +37,10 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const [data, setData] = useState<CapsuleDetailsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [previewLightbox, setPreviewLightbox] = useState<string | null>(null);
+  const [lightboxState, setLightboxState] = useState<{
+    images: LightboxImageItem[];
+    index: number;
+  } | null>(null);
 
   // New Content form state
   const [showAddForm, setShowAddForm] = useState(false);
@@ -97,7 +101,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
         setShowAddForm(false);
         setConfirmMessage(null);
         setSecretKey('');
-        setPreviewLightbox(null);
+        setLightboxState(null);
         void fetchDetails();
       });
     }
@@ -548,16 +552,37 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                       </p>
 
                       {item.images && item.images.length > 0 && (
-                        <div className="flex flex-wrap gap-2 pt-2">
-                          {item.images.map((img) => (
+                        <div className="pt-2">
+                          {item.images.length === 1 ? (
                             <img
-                              key={img.id}
-                              src={img.img_url}
+                              src={item.images[0].img_url}
                               alt="Memory attachment"
-                              onClick={() => setPreviewLightbox(img.img_url)}
-                              className="w-24 h-24 object-cover rounded-xl border border-[#E8DFD3] hover:opacity-90 transition-opacity cursor-pointer"
+                              onClick={() =>
+                                setLightboxState({
+                                  images: item.images!,
+                                  index: 0,
+                                })
+                              }
+                              className="block w-auto max-w-full h-auto max-h-[420px] object-cover rounded-xl border border-[#E8DFD3] hover:opacity-95 transition-opacity cursor-pointer"
                             />
-                          ))}
+                          ) : (
+                            <div className="flex gap-2 overflow-x-auto pb-1">
+                              {item.images.map((img, idx) => (
+                                <img
+                                  key={img.id}
+                                  src={img.img_url}
+                                  alt="Memory attachment"
+                                  onClick={() =>
+                                    setLightboxState({
+                                      images: item.images!,
+                                      index: idx,
+                                    })
+                                  }
+                                  className="w-[calc(50%-0.25rem)] h-56 shrink-0 object-cover rounded-xl border border-[#E8DFD3] hover:opacity-95 transition-opacity cursor-pointer"
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -570,17 +595,12 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       </div>
 
       {/* Image Lightbox Modal */}
-      {previewLightbox && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs cursor-zoom-out"
-          onClick={() => setPreviewLightbox(null)}
-        >
-          <img
-            src={previewLightbox}
-            alt="Preview full"
-            className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl"
-          />
-        </div>
+      {lightboxState && (
+        <ImageLightbox
+          images={lightboxState.images}
+          initialIndex={lightboxState.index}
+          onClose={() => setLightboxState(null)}
+        />
       )}
     </div>
   );

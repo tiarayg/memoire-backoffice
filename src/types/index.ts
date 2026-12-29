@@ -76,7 +76,7 @@ export interface AnonymousCapsule {
   id: number;
   user_id: number;
   emoticons_id: number;
-  title: string;
+  title?: string;
   content: string;
   emoticon?: Emoticon;
   images?: AnonymousCapsuleImage[];

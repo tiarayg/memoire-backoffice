@@ -5,6 +5,7 @@ import { LoginPage } from './pages/Auth/LoginPage';
 import { RegisterPage } from './pages/Auth/RegisterPage';
 import { ForgotPasswordPage } from './pages/Auth/ForgotPasswordPage';
 import { DashboardPage } from './pages/Dashboard/DashboardPage';
+import { AnonymousDetailPage } from './pages/Anonymous/AnonymousDetailPage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated } = useAuth();
@@ -62,6 +63,9 @@ export function App() {
               </ProtectedRoute>
             }
           />
+
+          {/* Link Publik Cerita Anonim (untuk Share ke Sosmed) */}
+          <Route path="/anonymous/:id" element={<AnonymousDetailPage />} />
 
           {/* Root redirect */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />

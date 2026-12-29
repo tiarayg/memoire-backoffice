@@ -19,7 +19,6 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
   onRequestCreateCapsule,
 }) => {
   const { user } = useAuth();
-  const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [selectedEmoticonId, setSelectedEmoticonId] = useState<number | null>(
     emoticons[0]?.id ?? null
@@ -101,7 +100,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() || !title.trim() || !user) return;
+    if (!content.trim() || !user) return;
     if (activeEmoticonId === null) {
       setError('Daftar mood belum tersedia. Muat ulang halaman atau hubungi admin.');
       return;
@@ -114,7 +113,6 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
       const formData = new FormData();
       formData.append('user_id', String(user.id));
       formData.append('emoticon_id', String(activeEmoticonId));
-      formData.append('title', title.trim());
       formData.append('content', content.trim());
       images.forEach((img) => formData.append('images', img));
 
@@ -124,7 +122,6 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
       });
 
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
-      setTitle('');
       setContent('');
       setImages([]);
       setImagePreviews([]);
@@ -163,17 +160,6 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
         {/* Input area */}
         <div className="flex-1 space-y-2.5">
-          {/* Title Input */}
-          <input
-            type="text"
-            required
-            maxLength={255}
-            placeholder="Judul unek-unek atau memori hari ini..."
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3 py-1.5 rounded-xl bg-transparent border-b border-transparent hover:border-[#E8DFD3] focus:border-[#7967AA] text-sm sm:text-base font-serif font-medium text-[#292747] placeholder:font-sans placeholder:text-xs placeholder:text-[#64617E]/60 focus:outline-none transition-colors"
-          />
-
           {/* Textarea */}
           <textarea
             required
@@ -181,11 +167,11 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
             placeholder="Bisikkan ceritamu ke dinding anonim... (identitasmu tetap rahasia)"
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#FAF6F0]/60 border border-[#E8DFD3]/70 focus:border-[#7967AA] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none resize-none transition-colors"
+            className="w-full px-3 py-2.5 rounded-xl bg-[#FAF6F0]/60 border border-[#E8DFD3]/70 focus:border-[#7967AA] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none resize-none transition-colors"
           />
 
           {/* Selected Mood Chip / Selector */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <button
               type="button"
               onClick={() => setShowEmoticonPicker(!showEmoticonPicker)}
@@ -275,9 +261,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
             <button
               type="submit"
-              disabled={
-                loading || !title.trim() || !content.trim() || activeEmoticonId === null
-              }
+              disabled={loading || !content.trim() || activeEmoticonId === null}
               className="px-4 py-2 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-40 disabled:pointer-events-none cursor-pointer active:scale-98"
             >
               <Send className="w-3.5 h-3.5" />
