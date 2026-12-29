@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   Lock,
@@ -37,7 +37,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const [showAddForm, setShowAddForm] = useState(false);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [selectedEmoticon, setSelectedEmoticon] = useState<number>(emoticons[0]?.id || 1);
+  const [selectedEmoticon, setSelectedEmoticon] = useState<number | null>(
+    emoticons[0]?.id ?? null
+  );
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [submittingContent, setSubmittingContent] = useState(false);
@@ -47,34 +49,37 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const [confirming, setConfirming] = useState(false);
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
 
-  const fetchDetails = async () => {
+  const activeEmoticonId =
+    selectedEmoticon !== null &&
+    emoticons.some((e) => e.id === selectedEmoticon)
+      ? selectedEmoticon
+      : (emoticons[0]?.id ?? null);
+
+  const fetchDetails = useCallback(async () => {
     if (!capsuleId) return;
+    await Promise.resolve();
     setLoading(true);
     setError(null);
     try {
       const res = await apiRequest<CapsuleDetailsResponse>(`/capsules/${capsuleId}/contents`);
       setData(res.data);
-    } catch (err: any) {
-      setError(err.message || 'Gagal memuat isi kapsul.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat isi kapsul.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [capsuleId]);
 
   useEffect(() => {
     if (isOpen && capsuleId) {
-      fetchDetails();
-      setShowAddForm(false);
-      setConfirmMessage(null);
-      setSecretKey('');
+      void Promise.resolve().then(() => {
+        setShowAddForm(false);
+        setConfirmMessage(null);
+        setSecretKey('');
+        void fetchDetails();
+      });
     }
-  }, [isOpen, capsuleId]);
-
-  useEffect(() => {
-    if (emoticons.length > 0 && !selectedEmoticon) {
-      setSelectedEmoticon(emoticons[0].id);
-    }
-  }, [emoticons]);
+  }, [isOpen, capsuleId, fetchDetails]);
 
   if (!isOpen) return null;
 
@@ -90,12 +95,16 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const handleAddContent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!capsuleId) return;
+    if (activeEmoticonId === null) {
+      setError('Daftar mood belum tersedia. Muat ulang halaman.');
+      return;
+    }
     setError(null);
     setSubmittingContent(true);
 
     try {
       const formData = new FormData();
-      formData.append('emoticon_id', String(selectedEmoticon));
+      formData.append('emoticon_id', String(activeEmoticonId));
       formData.append('title', title.trim());
       formData.append('content', content.trim());
       images.forEach((img) => formData.append('images', img));
@@ -112,8 +121,10 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       setShowAddForm(false);
       await fetchDetails();
       onUpdate();
-    } catch (err: any) {
-      setError(err.message || 'Gagal menambahkan memori ke kapsul.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal menambahkan memori ke kapsul.'
+      );
     } finally {
       setSubmittingContent(false);
     }
@@ -135,8 +146,8 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       setSecretKey('');
       await fetchDetails();
       onUpdate();
-    } catch (err: any) {
-      setError(err.message || 'Konfirmasi buka kapsul gagal.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Konfirmasi buka kapsul gagal.');
     } finally {
       setConfirming(false);
     }
@@ -316,7 +327,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                           key={em.id}
                           type="button"
                           onClick={() => setSelectedEmoticon(em.id)}
-                          className={`px-2.5 py-1 rounded-full text-xs transition-colors cursor-pointer ${selectedEmoticon === em.id
+                          className={`px-2.5 py-1 rounded-full text-xs transition-colors cursor-pointer ${activeEmoticonId === em.id
                               ? 'bg-[#7967AA] text-white'
                               : 'bg-white border border-[#E8DFD3] text-[#292747] hover:bg-[#FAF6F0]'
                             }`}

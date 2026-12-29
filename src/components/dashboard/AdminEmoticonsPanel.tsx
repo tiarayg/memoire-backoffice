@@ -15,15 +15,20 @@ import type { Emoticon, Pagination } from '../../types';
 
 interface AdminEmoticonsPanelProps {
   onEmoticonsChanged?: () => void;
+  refreshKey?: number;
+  onLoadingChange?: (loading: boolean) => void;
 }
 
 export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
   onEmoticonsChanged,
+  refreshKey = 0,
+  onLoadingChange,
 }) => {
   const [items, setItems] = useState<Emoticon[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -42,8 +47,10 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const fetchEmoticons = useCallback(
-    async (targetPage = page, searchTerm = search) => {
+    async (targetPage: number, searchTerm: string) => {
+      await Promise.resolve();
       setLoading(true);
+      onLoadingChange?.(true);
       setError(null);
       try {
         const params = new URLSearchParams({
@@ -59,18 +66,23 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
         }>(`/emoticons?${params.toString()}`);
         setItems(res.data?.items || []);
         setPagination(res.data?.pagination || null);
-      } catch (err: any) {
-        setError(err.message || 'Gagal memuat daftar emoticon.');
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error ? err.message : 'Gagal memuat daftar emoticon.'
+        );
       } finally {
         setLoading(false);
+        onLoadingChange?.(false);
       }
     },
-    [page, search]
+    [onLoadingChange]
   );
 
   useEffect(() => {
-    fetchEmoticons(page, search);
-  }, [page, fetchEmoticons]);
+    void Promise.resolve().then(() => {
+      void fetchEmoticons(page, appliedSearch);
+    });
+  }, [page, appliedSearch, refreshKey, fetchEmoticons]);
 
   const showTempFeedback = (msg: string) => {
     setFeedback(msg);
@@ -79,8 +91,19 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = searchInput.trim();
+    if (page === 1 && trimmed === appliedSearch) {
+      void fetchEmoticons(1, trimmed);
+      return;
+    }
     setPage(1);
-    fetchEmoticons(1, search);
+    setAppliedSearch(trimmed);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setPage(1);
+    setAppliedSearch('');
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -95,11 +118,16 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
       });
       setNewName('');
       showTempFeedback('Emoticon baru berhasil ditambahkan.');
-      await fetchEmoticons(1, search);
-      setPage(1);
+      if (page !== 1) {
+        setPage(1);
+      } else {
+        await fetchEmoticons(1, appliedSearch);
+      }
       onEmoticonsChanged?.();
-    } catch (err: any) {
-      setError(err.message || 'Gagal menambahkan emoticon.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal menambahkan emoticon.'
+      );
     } finally {
       setCreating(false);
     }
@@ -124,10 +152,12 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
       setEditingId(null);
       setEditingName('');
       showTempFeedback('Emoticon berhasil diperbarui.');
-      await fetchEmoticons(page, search);
+      await fetchEmoticons(page, appliedSearch);
       onEmoticonsChanged?.();
-    } catch (err: any) {
-      setError(err.message || 'Gagal memperbarui emoticon.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal memperbarui emoticon.'
+      );
     } finally {
       setSavingEdit(false);
     }
@@ -141,12 +171,17 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
       await apiRequest(`/emoticons/${id}`, { method: 'DELETE' });
       setConfirmDeleteId(null);
       showTempFeedback('Emoticon berhasil dihapus.');
-      await fetchEmoticons(page, search);
+      if (items.length === 1 && page > 1) {
+        setPage((p) => p - 1);
+      } else {
+        await fetchEmoticons(page, appliedSearch);
+      }
       onEmoticonsChanged?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.message ||
-          'Gagal menghapus emoticon. Pastikan emoticon tidak sedang dipakai oleh kapsul.'
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghapus emoticon. Pastikan emoticon tidak sedang dipakai oleh kapsul.'
       );
       setConfirmDeleteId(null);
     } finally {
@@ -212,10 +247,20 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
             <input
               type="text"
               placeholder="Cari nama emoticon..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-full pl-9 pr-8 py-2 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
             />
+            {(searchInput || appliedSearch) && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64617E] hover:text-[#292747] cursor-pointer"
+                title="Reset pencarian"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
           <button
             type="submit"

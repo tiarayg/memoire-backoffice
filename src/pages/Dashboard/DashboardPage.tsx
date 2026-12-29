@@ -39,6 +39,8 @@ export const DashboardPage: React.FC = () => {
   const [capsuleItems, setCapsuleItems] = useState<CapsuleItem[]>([]);
   const [wallLoading, setWallLoading] = useState(false);
   const [capsulesLoading, setCapsulesLoading] = useState(false);
+  const [adminEmoticonsLoading, setAdminEmoticonsLoading] = useState(false);
+  const [emoticonsRefreshKey, setEmoticonsRefreshKey] = useState(0);
   const [wallPagination, setWallPagination] = useState<Pagination | null>(null);
   const [wallVersion, setWallVersion] = useState(0);
   const wallSeedRef = useRef<string>('');
@@ -162,8 +164,10 @@ export const DashboardPage: React.FC = () => {
   const handleRefresh = () => {
     if (activeTab === 'wall') {
       void fetchAnonymousWall(1, { newSeed: true });
-    } else {
+    } else if (activeTab === 'capsules') {
       void fetchCapsules();
+    } else {
+      setEmoticonsRefreshKey((k) => k + 1);
     }
   };
 
@@ -245,7 +249,9 @@ export const DashboardPage: React.FC = () => {
               >
                 <RotateCw
                   className={`w-4 h-4 ${
-                    wallLoading || capsulesLoading ? 'animate-spin' : ''
+                    wallLoading || capsulesLoading || adminEmoticonsLoading
+                      ? 'animate-spin'
+                      : ''
                   }`}
                 />
               </button>
@@ -463,7 +469,11 @@ export const DashboardPage: React.FC = () => {
           )}
           {/* Tab 3: Admin Emoticons CRUD */}
           {activeTab === 'emoticons' && user?.is_admin && (
-            <AdminEmoticonsPanel onEmoticonsChanged={fetchEmoticons} />
+            <AdminEmoticonsPanel
+              onEmoticonsChanged={fetchEmoticons}
+              refreshKey={emoticonsRefreshKey}
+              onLoadingChange={setAdminEmoticonsLoading}
+            />
           )}
         </main>
 
