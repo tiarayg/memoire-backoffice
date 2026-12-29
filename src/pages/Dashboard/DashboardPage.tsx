@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   RotateCw,
   Plus,
@@ -44,7 +44,6 @@ export const DashboardPage: React.FC = () => {
   const [wallPagination, setWallPagination] = useState<Pagination | null>(null);
   const [capsulesPagination, setCapsulesPagination] = useState<Pagination | null>(null);
   const [wallVersion, setWallVersion] = useState(0);
-  const wallSeedRef = useRef<string>('');
 
   // Modals state
   const [isCreateCapsuleOpen, setIsCreateCapsuleOpen] = useState(false);
@@ -69,16 +68,13 @@ export const DashboardPage: React.FC = () => {
     }
   }, []);
 
-  // 2. Fetch Anonymous Wall feed (server-side search, mood filter & seeded random pagination)
+  // 2. Fetch Anonymous Wall feed (latest-first, server-side search & mood filter)
   const fetchAnonymousWall = useCallback(
     async (
       page = 1,
-      opts?: { search?: string; emoticonId?: number | null; newSeed?: boolean }
+      opts?: { search?: string; emoticonId?: number | null }
     ) => {
       await Promise.resolve();
-      if (!wallSeedRef.current || opts?.newSeed) {
-        wallSeedRef.current = Math.random().toString(36).slice(2, 10);
-      }
 
       const activeSearch = opts?.search ?? debouncedSearch;
       const activeMood =
@@ -89,7 +85,7 @@ export const DashboardPage: React.FC = () => {
         const params = new URLSearchParams({
           page: String(page),
           limit: '10',
-          seed: wallSeedRef.current,
+          sort: 'latest',
         });
         if (activeSearch) {
           params.set('search', activeSearch);
@@ -189,7 +185,7 @@ export const DashboardPage: React.FC = () => {
   // Refresh handler
   const handleRefresh = () => {
     if (activeTab === 'wall') {
-      void fetchAnonymousWall(1, { newSeed: true });
+      void fetchAnonymousWall(1);
     } else if (activeTab === 'capsules') {
       void fetchCapsules();
     } else {
@@ -199,7 +195,7 @@ export const DashboardPage: React.FC = () => {
 
   const handleAnonymousPostSuccess = (created?: AnonymousCapsule) => {
     if (!created) {
-      void fetchAnonymousWall(1, { newSeed: true });
+      void fetchAnonymousWall(1);
       return;
     }
 

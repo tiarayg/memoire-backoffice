@@ -7,6 +7,7 @@ import {
   Link2,
   ExternalLink,
   Copy,
+  MoreHorizontal,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +20,19 @@ interface AnonymousCardProps {
   onRequireAuth?: () => void;
 }
 
+function formatShortDateTime(dateStr?: string): string {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = String(date.getFullYear()).slice(-2);
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${day}/${month}/${year} ${hours}.${minutes}`;
+}
+
 export const AnonymousCard: React.FC<AnonymousCardProps> = ({
   item,
   onDeleted,
@@ -29,6 +43,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
   const [isLiked, setIsLiked] = useState(Boolean(item.is_liked));
   const [likeLoading, setLikeLoading] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -36,6 +51,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const shareMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const canDelete = Boolean(
     user && (item.user_id === user.id || user.is_admin)
@@ -49,18 +65,28 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
   const shareText = `"${shareExcerpt}" — Memoire Anonymous Wall`;
 
   useEffect(() => {
-    if (!showShareMenu) return;
+    if (!showShareMenu && !showMoreMenu) return;
     const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
       if (
+        showShareMenu &&
         shareMenuRef.current &&
-        !shareMenuRef.current.contains(event.target as Node)
+        !shareMenuRef.current.contains(target)
       ) {
         setShowShareMenu(false);
+      }
+      if (
+        showMoreMenu &&
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(target)
+      ) {
+        setShowMoreMenu(false);
+        setConfirmDelete(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showShareMenu]);
+  }, [showShareMenu, showMoreMenu]);
 
   const handleToggleLike = async () => {
     if (!user) {
@@ -170,16 +196,88 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-medium text-xs sm:text-sm text-[#292747]">
-              An anonymous soul
+              Anonymous
             </span>
-            <span className="text-[11px] text-[#64617E]">· whispered</span>
+            {item.created_at && (
+              <span
+                className="text-[11px] text-[#64617E]"
+                title={new Date(item.created_at).toLocaleString('id-ID')}
+              >
+                · {formatShortDateTime(item.created_at)}
+              </span>
+            )}
           </div>
 
-          {item.emoticon && (
-            <span className="shrink-0 text-[11px] px-2.5 py-0.5 rounded-full bg-[#FAF6F0] border border-[#E8DFD3] text-[#7967AA] font-medium">
-              {item.emoticon.name}
-            </span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {item.emoticon && (
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#FAF6F0] border border-[#E8DFD3] text-[#7967AA] font-medium">
+                {item.emoticon.name}
+              </span>
+            )}
+
+            {canDelete && (
+              <div className="relative" ref={moreMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu((prev) => !prev);
+                    setConfirmDelete(false);
+                  }}
+                  aria-label="Opsi cerita"
+                  title="Opsi"
+                  className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                    showMoreMenu
+                      ? 'bg-[#FAF6F0] text-[#292747]'
+                      : 'text-[#64617E] hover:text-[#292747] hover:bg-[#FAF6F0]'
+                  }`}
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+
+                {showMoreMenu && (
+                  <div className="absolute right-0 top-full mt-1.5 w-44 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD3] shadow-lg p-1.5 z-30">
+                    {confirmDelete ? (
+                      <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                        <p className="text-[11px] text-rose-700 font-medium text-center">
+                          Hapus cerita ini?
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleDelete}
+                            disabled={deleteLoading}
+                            className="flex-1 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                          >
+                            {deleteLoading ? 'Menghapus...' : 'Ya, Hapus'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDelete(false);
+                              setShowMoreMenu(false);
+                            }}
+                            disabled={deleteLoading}
+                            className="flex-1 py-1 rounded-lg bg-white border border-[#E8DFD3] text-[11px] text-[#64617E] hover:text-[#292747] cursor-pointer"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(true)}
+                        className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <p className="text-xs sm:text-sm text-[#292747]/90 leading-relaxed whitespace-pre-line mb-3 font-sans">
@@ -217,8 +315,8 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
           </div>
         )}
 
-        {/* Action bar (Like, Share Link, Delete) */}
-        <div className="flex items-center justify-between pt-1 text-xs text-[#64617E]">
+        {/* Action bar (Like, Share Link) */}
+        <div className="flex items-center pt-1 text-xs text-[#64617E]">
           <div className="flex items-center gap-6">
             <button
               type="button"
@@ -332,44 +430,6 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
               )}
             </div>
           </div>
-
-          {canDelete && (
-            <div className="flex items-center gap-1.5">
-              {confirmDelete ? (
-                <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">
-                  <span className="text-[11px] text-rose-700 font-medium">
-                    Hapus?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleDelete}
-                    disabled={deleteLoading}
-                    className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
-                  >
-                    {deleteLoading ? 'Menghapus...' : 'Ya'}
-                  </button>
-                  <span className="text-rose-300">|</span>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(false)}
-                    disabled={deleteLoading}
-                    className="text-[11px] text-[#64617E] hover:text-[#292747] cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="p-1.5 rounded-full text-[#64617E] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                  title="Hapus cerita anonim"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
