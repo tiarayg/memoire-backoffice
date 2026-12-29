@@ -55,8 +55,10 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
       setUniqueId('');
       setPassword('');
       setSecretKey('');
-    } catch (err: any) {
-      setError(err.message || 'Gagal bergabung dengan kapsul.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal bergabung dengan kapsul.'
+      );
     } finally {
       setLoading(false);
     }

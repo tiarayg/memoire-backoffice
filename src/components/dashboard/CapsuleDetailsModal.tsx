@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X,
   Lock,
@@ -10,9 +10,13 @@ import {
   Send,
   AlertCircle,
   CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import type { CapsuleDetailsResponse, Emoticon } from '../../types';
+
+const MAX_FILES = 5;
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 interface CapsuleDetailsModalProps {
   capsuleId: number | null;
@@ -32,6 +36,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const [data, setData] = useState<CapsuleDetailsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewLightbox, setPreviewLightbox] = useState<string | null>(null);
 
   // New Content form state
   const [showAddForm, setShowAddForm] = useState(false);
@@ -49,6 +54,18 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const [confirming, setConfirming] = useState(false);
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
 
+  const previewsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    previewsRef.current = imagePreviews;
+  }, [imagePreviews]);
+
+  useEffect(() => {
+    return () => {
+      previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
   const activeEmoticonId =
     selectedEmoticon !== null &&
     emoticons.some((e) => e.id === selectedEmoticon)
@@ -61,10 +78,14 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await apiRequest<CapsuleDetailsResponse>(`/capsules/${capsuleId}/contents`);
+      const res = await apiRequest<CapsuleDetailsResponse>(
+        `/capsules/${capsuleId}/contents`
+      );
       setData(res.data);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat isi kapsul.');
+      setError(
+        err instanceof Error ? err.message : 'Gagal memuat isi kapsul.'
+      );
     } finally {
       setLoading(false);
     }
@@ -76,6 +97,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
         setShowAddForm(false);
         setConfirmMessage(null);
         setSecretKey('');
+        setPreviewLightbox(null);
         void fetchDetails();
       });
     }
@@ -84,12 +106,53 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   if (!isOpen) return null;
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const filesArr = Array.from(e.target.files).slice(0, 5);
-      setImages(filesArr);
-      const urls = filesArr.map((f) => URL.createObjectURL(f));
-      setImagePreviews(urls);
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const incoming = Array.from(fileList);
+    e.target.value = '';
+    setError(null);
+
+    const oversized = incoming.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+    const validSize = incoming.filter((f) => f.size <= MAX_FILE_SIZE_BYTES);
+
+    const remainingSlots = MAX_FILES - images.length;
+    if (remainingSlots <= 0) {
+      setError(`Maksimal ${MAX_FILES} foto per memori.`);
+      return;
     }
+
+    const accepted = validSize.slice(0, remainingSlots);
+    const messages: string[] = [];
+
+    if (oversized.length > 0) {
+      messages.push(
+        `${oversized.length} file dilewati karena ukurannya melebihi 10 MB.`
+      );
+    }
+    if (validSize.length > remainingSlots) {
+      messages.push(
+        `Maksimal ${MAX_FILES} foto per memori; hanya ${remainingSlots} foto tambahan yang dilampirkan.`
+      );
+    }
+    if (messages.length > 0) {
+      setError(messages.join(' '));
+    }
+
+    if (accepted.length > 0) {
+      const urls = accepted.map((f) => URL.createObjectURL(f));
+      setImages((prev) => [...prev, ...accepted]);
+      setImagePreviews((prev) => [...prev, ...urls]);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    const targetUrl = imagePreviews[index];
+    if (targetUrl) {
+      URL.revokeObjectURL(targetUrl);
+    }
+    setImages((prev) => prev.filter((_, i) => i !== index));
+    setImagePreviews((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleAddContent = async (e: React.FormEvent) => {
@@ -114,6 +177,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
         body: formData,
       });
 
+      imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       setTitle('');
       setContent('');
       setImages([]);
@@ -123,7 +187,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       onUpdate();
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Gagal menambahkan memori ke kapsul.'
+        err instanceof Error
+          ? err.message
+          : 'Gagal menambahkan memori ke kapsul.'
       );
     } finally {
       setSubmittingContent(false);
@@ -147,18 +213,23 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       await fetchDetails();
       onUpdate();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Konfirmasi buka kapsul gagal.');
+      setError(
+        err instanceof Error ? err.message : 'Konfirmasi buka kapsul gagal.'
+      );
     } finally {
       setConfirming(false);
     }
   };
 
   const isReadyToOpen =
-    data?.capsule && !data.capsule.is_open && new Date() >= new Date(data.capsule.date_open);
+    data?.capsule &&
+    !data.capsule.is_open &&
+    new Date() >= new Date(data.capsule.date_open);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#292747]/40 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        {/* Header */}
         <div className="px-6 py-4 border-b border-[#E8DFD3] flex items-center justify-between bg-[#FAF6F0]">
           <div>
             <div className="flex items-center gap-2">
@@ -184,6 +255,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
           </button>
         </div>
 
+        {/* Content Scroll Area */}
         <div className="p-6 overflow-y-auto space-y-6">
           {error && (
             <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
@@ -204,6 +276,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
             </div>
           ) : data ? (
             <>
+              {/* Capsule Info Card */}
               <div className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD3] space-y-2">
                 {data.capsule.description && (
                   <p className="text-xs sm:text-sm text-[#292747] italic">
@@ -213,19 +286,27 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#64617E]">
                   <span className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-[#7967AA]" />
-                    Target Buka: {new Date(data.capsule.date_open).toLocaleString()}
+                    Target Buka:{' '}
+                    {new Date(data.capsule.date_open).toLocaleString()}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${data.capsule.is_open
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
+                      data.capsule.is_open
                         ? 'bg-emerald-100 text-emerald-800'
+                        : isReadyToOpen && data.membership.is_confirm_to_open
+                        ? 'bg-[#DCD0E9] text-[#292747]'
                         : isReadyToOpen
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-[#DCD0E9] text-[#292747]'
-                      }`}
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-[#DCD0E9] text-[#292747]'
+                    }`}
                   >
                     {data.capsule.is_open ? (
                       <>
                         <Unlock className="w-3 h-3" /> Terbuka
+                      </>
+                    ) : isReadyToOpen && data.membership.is_confirm_to_open ? (
+                      <>
+                        <Clock className="w-3 h-3" /> Menunggu Anggota Lain
                       </>
                     ) : isReadyToOpen ? (
                       <>
@@ -240,6 +321,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 </div>
               </div>
 
+              {/* Status Sealed Warning or Open Celebration */}
               {!data.capsule.is_open ? (
                 <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -259,6 +341,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 </div>
               )}
 
+              {/* Confirm Open Section or Waiting Banner */}
               {isReadyToOpen && !data.membership.is_confirm_to_open && (
                 <div className="p-4 rounded-2xl bg-[#DCD0E9]/30 border border-[#7967AA]/40 space-y-3">
                   <div className="flex items-center gap-2">
@@ -290,6 +373,19 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 </div>
               )}
 
+              {isReadyToOpen && data.membership.is_confirm_to_open && (
+                <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/30 border border-[#7967AA]/40 text-[#292747] text-xs leading-relaxed flex items-start gap-2.5">
+                  <Clock className="w-4 h-4 text-[#7967AA] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium">Konfirmasi Anda sudah tercatat</p>
+                    <p className="text-[#64617E] mt-0.5">
+                      Menunggu anggota lain memasukkan secret key pribadi mereka agar seluruh isi kapsul dapat dibuka bersama.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Button: Add Memory */}
               <div className="flex items-center justify-between pt-2">
                 <h3 className="font-serif text-base font-medium text-[#292747] flex items-center gap-1.5">
                   <span>Memories Inside</span>
@@ -307,6 +403,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 </button>
               </div>
 
+              {/* Form Add Memory */}
               {showAddForm && (
                 <form
                   onSubmit={handleAddContent}
@@ -327,10 +424,11 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                           key={em.id}
                           type="button"
                           onClick={() => setSelectedEmoticon(em.id)}
-                          className={`px-2.5 py-1 rounded-full text-xs transition-colors cursor-pointer ${activeEmoticonId === em.id
+                          className={`px-2.5 py-1 rounded-full text-xs transition-colors cursor-pointer ${
+                            activeEmoticonId === em.id
                               ? 'bg-[#7967AA] text-white'
                               : 'bg-white border border-[#E8DFD3] text-[#292747] hover:bg-[#FAF6F0]'
-                            }`}
+                          }`}
                         >
                           {em.name}
                         </button>
@@ -365,7 +463,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                   <div>
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E8DFD3] bg-white text-xs text-[#64617E] hover:text-[#292747] cursor-pointer">
                       <ImageIcon className="w-3.5 h-3.5" />
-                      <span>Lampirkan Foto (Maks. 5)</span>
+                      <span>
+                        Lampirkan Foto (Maks. {MAX_FILES}, {images.length}/{MAX_FILES})
+                      </span>
                       <input
                         type="file"
                         accept="image/*"
@@ -378,12 +478,21 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     {imagePreviews.length > 0 && (
                       <div className="flex flex-wrap gap-2 mt-2">
                         {imagePreviews.map((src, i) => (
-                          <img
-                            key={i}
-                            src={src}
-                            alt="Preview"
-                            className="w-14 h-14 object-cover rounded-lg border border-[#E8DFD3]"
-                          />
+                          <div key={src} className="relative">
+                            <img
+                              src={src}
+                              alt="Preview"
+                              className="w-14 h-14 object-cover rounded-lg border border-[#E8DFD3]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeImage(i)}
+                              className="absolute -top-1.5 -right-1.5 bg-black/70 hover:bg-black text-white p-0.5 rounded-full transition-colors cursor-pointer"
+                              title="Hapus lampiran"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
                         ))}
                       </div>
                     )}
@@ -399,7 +508,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     </button>
                     <button
                       type="submit"
-                      disabled={submittingContent}
+                      disabled={submittingContent || activeEmoticonId === null}
                       className="px-4 py-1.5 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Send className="w-3 h-3" />
@@ -445,7 +554,8 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                               key={img.id}
                               src={img.img_url}
                               alt="Memory attachment"
-                              className="w-24 h-24 object-cover rounded-xl border border-[#E8DFD3]"
+                              onClick={() => setPreviewLightbox(img.img_url)}
+                              className="w-24 h-24 object-cover rounded-xl border border-[#E8DFD3] hover:opacity-90 transition-opacity cursor-pointer"
                             />
                           ))}
                         </div>
@@ -458,6 +568,20 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
           ) : null}
         </div>
       </div>
+
+      {/* Image Lightbox Modal */}
+      {previewLightbox && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs cursor-zoom-out"
+          onClick={() => setPreviewLightbox(null)}
+        >
+          <img
+            src={previewLightbox}
+            alt="Preview full"
+            className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 };

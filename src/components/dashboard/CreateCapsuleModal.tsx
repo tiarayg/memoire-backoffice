@@ -37,6 +37,12 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       return;
     }
 
+    const parsedDate = new Date(dateOpen);
+    if (Number.isNaN(parsedDate.getTime())) {
+      setError('Format tanggal buka tidak valid.');
+      return;
+    }
+
     if (!secretKey.trim()) {
       setError('Secret key pribadi wajib diisi.');
       return;
@@ -51,7 +57,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
           name: name.trim(),
           password,
           description: description.trim() || undefined,
-          date_open: new Date(dateOpen).toISOString(),
+          date_open: parsedDate.toISOString(),
           capsule_user_secret_key: secretKey.trim(),
         }),
       });
@@ -63,8 +69,8 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       setDescription('');
       setDateOpen('');
       setSecretKey('');
-    } catch (err: any) {
-      setError(err.message || 'Gagal membuat kapsul waktu.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal membuat kapsul waktu.');
     } finally {
       setLoading(false);
     }

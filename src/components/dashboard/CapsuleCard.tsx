@@ -62,15 +62,22 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
         <span
           className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${capsule.is_open
               ? 'bg-emerald-100 text-emerald-800'
-              : isTimeReached
-                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                : 'bg-[#FAF6F0] text-[#7967AA] border border-[#E8DFD3]'
+              : isTimeReached && item.is_confirm_to_open
+                ? 'bg-[#DCD0E9]/60 text-[#292747] border border-[#7967AA]/30'
+                : isTimeReached
+                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                  : 'bg-[#FAF6F0] text-[#7967AA] border border-[#E8DFD3]'
             }`}
         >
           {capsule.is_open ? (
             <>
               <Unlock className="w-3.5 h-3.5 text-emerald-600" />
               <span>Terbuka</span>
+            </>
+          ) : isTimeReached && item.is_confirm_to_open ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-[#7967AA]" />
+              <span>Menunggu Anggota ({confirmed_members}/{total_members})</span>
             </>
           ) : isTimeReached ? (
             <>

@@ -42,6 +42,7 @@ export const DashboardPage: React.FC = () => {
   const [adminEmoticonsLoading, setAdminEmoticonsLoading] = useState(false);
   const [emoticonsRefreshKey, setEmoticonsRefreshKey] = useState(0);
   const [wallPagination, setWallPagination] = useState<Pagination | null>(null);
+  const [capsulesPagination, setCapsulesPagination] = useState<Pagination | null>(null);
   const [wallVersion, setWallVersion] = useState(0);
   const wallSeedRef = useRef<string>('');
 
@@ -125,40 +126,65 @@ export const DashboardPage: React.FC = () => {
     [debouncedSearch, selectedMoodFilter]
   );
 
-  // 3. Fetch Time Capsules
-  const fetchCapsules = useCallback(async () => {
-    await Promise.resolve();
-    setCapsulesLoading(true);
-    try {
-      const res = await apiRequest<{
-        items: CapsuleItem[];
-        pagination: Pagination;
-      }>('/capsules?page=1&limit=20');
+  // 3. Fetch Time Capsules (server-side search & pagination)
+  const fetchCapsules = useCallback(
+    async (page = 1) => {
+      await Promise.resolve();
+      setCapsulesLoading(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: '10',
+        });
+        if (debouncedSearch) {
+          params.set('search', debouncedSearch);
+        }
 
-      if (res.data) {
-        setCapsuleItems(res.data.items || []);
+        const res = await apiRequest<{
+          items: CapsuleItem[];
+          pagination: Pagination;
+        }>(`/capsules?${params.toString()}`);
+
+        if (res.data) {
+          const incoming = res.data.items || [];
+          if (page === 1) {
+            setCapsuleItems(incoming);
+          } else {
+            setCapsuleItems((prev) => {
+              const seen = new Set(prev.map((c) => c.capsule.id));
+              return [...prev, ...incoming.filter((c) => !seen.has(c.capsule.id))];
+            });
+          }
+          setCapsulesPagination(res.data.pagination || null);
+        }
+      } catch (err) {
+        console.error('Failed to load capsules:', err);
+      } finally {
+        setCapsulesLoading(false);
       }
-    } catch (err) {
-      console.error('Failed to load capsules:', err);
-    } finally {
-      setCapsulesLoading(false);
-    }
-  }, []);
+    },
+    [debouncedSearch]
+  );
 
-  // Initial load for emoticons & capsules
+  // Initial load for emoticons
   useEffect(() => {
     void Promise.resolve().then(() => {
       void fetchEmoticons();
-      void fetchCapsules();
     });
-  }, [fetchEmoticons, fetchCapsules]);
+  }, [fetchEmoticons]);
 
-  // Reload anonymous wall whenever search / mood filter changes
+  // Reload anonymous wall & capsules whenever search / mood filter changes
   useEffect(() => {
     void Promise.resolve().then(() => {
       void fetchAnonymousWall(1);
     });
   }, [fetchAnonymousWall]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      void fetchCapsules(1);
+    });
+  }, [fetchCapsules]);
 
   // Refresh handler
   const handleRefresh = () => {
@@ -195,17 +221,6 @@ export const DashboardPage: React.FC = () => {
       );
     }
   };
-
-  // Filter capsules
-  const filteredCapsuleItems = capsuleItems.filter((item) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      item.capsule.name.toLowerCase().includes(q) ||
-      item.capsule.unique_id.toLowerCase().includes(q) ||
-      (item.capsule.description && item.capsule.description.toLowerCase().includes(q))
-    );
-  });
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] text-[#292747]">
@@ -283,7 +298,9 @@ export const DashboardPage: React.FC = () => {
                     : 'text-[#64617E] hover:bg-[#FAF6F0]'
                 }`}
               >
-                <span>My Capsules ({capsuleItems.length})</span>
+                <span>
+                  My Capsules ({capsulesPagination?.total ?? capsuleItems.length})
+                </span>
                 {activeTab === 'capsules' && (
                   <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
                 )}
@@ -436,7 +453,7 @@ export const DashboardPage: React.FC = () => {
                   <div className="w-8 h-8 rounded-full border-2 border-[#5E7A63] border-t-transparent animate-spin mx-auto" />
                   <p>Memeriksa kapsul kenanganmu...</p>
                 </div>
-              ) : filteredCapsuleItems.length === 0 ? (
+              ) : capsuleItems.length === 0 ? (
                 <div className="py-20 px-6 text-center space-y-3">
                   <div className="text-3xl select-none">⏳</div>
                   <h3 className="font-serif text-lg font-medium text-[#292747]">
@@ -456,13 +473,32 @@ export const DashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <div>
-                  {filteredCapsuleItems.map((item) => (
+                  {capsuleItems.map((item) => (
                     <CapsuleCard
                       key={item.capsule.id}
                       item={item}
                       onOpenDetails={(id) => setSelectedCapsuleId(id)}
                     />
                   ))}
+
+                  {capsulesPagination?.has_next && (
+                    <div className="p-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          fetchCapsules(
+                            (capsulesPagination?.current_page || 1) + 1
+                          )
+                        }
+                        disabled={capsulesLoading}
+                        className="px-4 py-2 rounded-full border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs text-[#292747] font-medium transition-colors cursor-pointer"
+                      >
+                        {capsulesLoading
+                          ? 'Memuat...'
+                          : 'Muat Lebih Banyak Kapsul'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

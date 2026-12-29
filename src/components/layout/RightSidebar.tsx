@@ -127,12 +127,16 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                     <span className="font-serif text-xs font-medium text-[#292747] truncate">
                       {c.capsule.name}
                     </span>
-                    {isTimeReached ? (
-                      <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-medium">
+                    {isTimeReached && c.is_confirm_to_open ? (
+                      <span className="text-[10px] text-[#292747] bg-[#DCD0E9]/60 px-2 py-0.5 rounded-full font-medium shrink-0">
+                        Menunggu Anggota
+                      </span>
+                    ) : isTimeReached ? (
+                      <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-medium shrink-0">
                         Siap dibuka!
                       </span>
                     ) : (
-                      <span className="text-[10px] text-[#64617E] flex items-center gap-1">
+                      <span className="text-[10px] text-[#64617E] flex items-center gap-1 shrink-0">
                         <Lock className="w-3 h-3" />
                         {new Date(c.capsule.date_open).toLocaleDateString()}
                       </span>
