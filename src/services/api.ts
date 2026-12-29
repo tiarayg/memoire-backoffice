@@ -1,3 +1,5 @@
+import { localizeApiMessage } from '../i18n/apiMessages';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export const UNAUTHORIZED_EVENT = 'memoire:unauthorized';
@@ -44,15 +46,20 @@ interface ApiErrorPayload {
 }
 
 function extractErrorMessage(json: ApiErrorPayload, status: number): string {
+  const language = localStorage.getItem('memoire_language') === 'id' ? 'id' : 'en';
   if (Array.isArray(json?.errors) && json.errors.length > 0) {
     const detailed = json.errors
       .map((err) => err?.msg || err?.message)
-      .filter(Boolean)
+      .filter((message): message is string => Boolean(message))
+      .map((message) => localizeApiMessage(message, language))
       .join(' • ');
     if (detailed) return detailed;
   }
 
-  return json?.message || `Request failed with status ${status}`;
+  return localizeApiMessage(
+    json?.message || `Request failed with status ${status}`,
+    language
+  );
 }
 
 export async function apiRequest<T = unknown>(
@@ -92,7 +99,10 @@ export async function apiRequest<T = unknown>(
 
   return {
     success: Boolean(json.success),
-    message: json.message || '',
+    message: localizeApiMessage(
+      json.message || '',
+      localStorage.getItem('memoire_language') === 'id' ? 'id' : 'en'
+    ),
     data: json.data as T,
   };
 }

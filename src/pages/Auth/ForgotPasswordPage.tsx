@@ -11,11 +11,13 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 type Step = 'email' | 'otp' | 'reset' | 'done';
 
 export const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -26,8 +28,8 @@ export const ForgotPasswordPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [error, setError] = useLanguageMessage();
+  const [infoMessage, setInfoMessage] = useLanguageMessage();
 
   // Step 1: Send OTP to email
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -41,13 +43,13 @@ export const ForgotPasswordPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
-      setInfoMessage(res.message || 'Kode OTP telah dikirim ke email Anda.');
+      setInfoMessage(res.message || t('auth.otpSent'));
       setStep('otp');
     } catch (err: unknown) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Gagal mengirim OTP. Pastikan konfigurasi SMTP email di server aktif.'
+          : t('auth.sendOtpFailed')
       );
     } finally {
       setLoading(false);
@@ -61,7 +63,7 @@ export const ForgotPasswordPage: React.FC = () => {
     setInfoMessage(null);
 
     if (!/^\d{6}$/.test(otp.trim())) {
-      setError('Kode OTP harus terdiri dari 6 digit angka.');
+      setError(t('auth.otpInvalidLength'));
       return;
     }
 
@@ -76,11 +78,11 @@ export const ForgotPasswordPage: React.FC = () => {
         }
       );
       setResetToken(res.data.reset_token);
-      setInfoMessage('OTP terverifikasi. Silakan buat password baru Anda.');
+      setInfoMessage(t('auth.otpVerified'));
       setStep('reset');
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Kode OTP tidak valid atau sudah kedaluwarsa.'
+        err instanceof Error ? err.message : t('auth.otpInvalid')
       );
     } finally {
       setLoading(false);
@@ -94,12 +96,12 @@ export const ForgotPasswordPage: React.FC = () => {
     setInfoMessage(null);
 
     if (newPassword.length < 8) {
-      setError('Password baru harus memiliki minimal 8 karakter.');
+      setError(t('auth.newPasswordTooShort'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('Konfirmasi password tidak cocok.');
+      setError(t('auth.passwordMismatch'));
       return;
     }
 
@@ -114,11 +116,11 @@ export const ForgotPasswordPage: React.FC = () => {
           confirm_password: confirmPassword,
         }),
       });
-      setInfoMessage(res.message || 'Password berhasil diperbarui.');
+      setInfoMessage(res.message || t('auth.resetSuccess'));
       setStep('done');
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Gagal mereset password. Silakan ulangi proses.'
+        err instanceof Error ? err.message : t('auth.resetFailed')
       );
     } finally {
       setLoading(false);
@@ -141,7 +143,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <div className="flex justify-center mb-2">
                 <img
                   src="/images/login-flower.png"
-                  alt="Flower"
+                  alt={t('brand.logoAlt')}
                   className="w-9 h-11 object-contain drop-shadow-xs"
                 />
               </div>
@@ -149,20 +151,20 @@ export const ForgotPasswordPage: React.FC = () => {
                 memoire
               </h1>
               <h2 className="font-serif text-xl font-medium text-[#292747] mt-2">
-                {step === 'email' && 'Reset your password'}
-                {step === 'otp' && 'Verify OTP code'}
-                {step === 'reset' && 'Create a new password'}
-                {step === 'done' && 'Password updated'}
+                {step === 'email' && t('auth.resetTitle')}
+                {step === 'otp' && t('auth.verifyOtpTitle')}
+                {step === 'reset' && t('auth.newPasswordTitle')}
+                {step === 'done' && t('auth.passwordUpdated')}
               </h2>
               <p className="text-xs text-[#64617E] mt-1 font-sans">
                 {step === 'email' &&
-                  'Enter your email address and we will send a 6-digit OTP code.'}
+                  t('auth.resetDescription')}
                 {step === 'otp' &&
-                  `Enter the 6-digit OTP sent to ${email}.`}
+                  t('auth.otpDescription', { email })}
                 {step === 'reset' &&
-                  'Choose a strong password (min. 8 characters) for your account.'}
+                  t('auth.newPasswordDescription')}
                 {step === 'done' &&
-                  'Your password has been reset. You can now sign in safely.'}
+                  t('auth.doneDescription')}
               </p>
             </div>
 
@@ -204,7 +206,7 @@ export const ForgotPasswordPage: React.FC = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email address"
+                    placeholder={t('auth.email')}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                 </div>
@@ -214,7 +216,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   disabled={loading}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#5E7A63] hover:bg-[#506954] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                 >
-                  <span>{loading ? 'Sending OTP...' : 'Send OTP Code'}</span>
+                  <span>{loading ? t('auth.sendingOtp') : t('auth.sendOtp')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
@@ -232,7 +234,7 @@ export const ForgotPasswordPage: React.FC = () => {
                     inputMode="numeric"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="6-digit OTP code"
+                    placeholder={t('auth.otpPlaceholder')}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm tracking-widest font-mono text-[#292747] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                 </div>
@@ -242,7 +244,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   disabled={loading}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#5E7A63] hover:bg-[#506954] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                 >
-                  <span>{loading ? 'Verifying...' : 'Verify OTP'}</span>
+                  <span>{loading ? t('auth.verifying') : t('auth.verifyOtp')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
@@ -255,7 +257,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   }}
                   className="w-full text-center text-xs text-[#64617E] hover:text-[#292747] cursor-pointer"
                 >
-                  Ganti email atau kirim ulang OTP
+                  {t('auth.resendOtp')}
                 </button>
               </form>
             )}
@@ -270,7 +272,7 @@ export const ForgotPasswordPage: React.FC = () => {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="New password (min. 8 characters)"
+                    placeholder={t('auth.newPasswordPlaceholder')}
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                   <button
@@ -293,7 +295,7 @@ export const ForgotPasswordPage: React.FC = () => {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
+                    placeholder={t('auth.confirmNewPassword')}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                 </div>
@@ -303,7 +305,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   disabled={loading}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#5E7A63] hover:bg-[#506954] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 active:scale-[0.99] mt-1"
                 >
-                  <span>{loading ? 'Updating...' : 'Save New Password'}</span>
+                  <span>{loading ? t('auth.updating') : t('auth.saveNewPassword')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
@@ -314,14 +316,14 @@ export const ForgotPasswordPage: React.FC = () => {
               <div className="text-center space-y-4">
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex flex-col items-center gap-2">
                   <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                  <p>{infoMessage || 'Password Anda berhasil direset.'}</p>
+                  <p>{infoMessage || t('auth.resetSuccessFallback')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate('/login')}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#5E7A63] hover:bg-[#506954] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
                 >
-                  <span>Back to Log in</span>
+                  <span>{t('auth.backToLogin')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -334,7 +336,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 text-[#292747] font-semibold hover:underline"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Log in</span>
+                <span>{t('auth.backToLogin')}</span>
               </Link>
             </div>
           </div>

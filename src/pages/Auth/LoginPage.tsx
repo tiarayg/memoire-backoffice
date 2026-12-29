@@ -5,10 +5,12 @@ import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
 import { GoogleLoginButton } from '../../components/auth/GoogleLoginButton';
 import type { User } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +37,7 @@ export const LoginPage: React.FC = () => {
       navigate('/dashboard');
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : 'Gagal masuk. Periksa kembali email dan password Anda.';
+        err instanceof Error ? err.message : t('auth.loginFailed');
       setError(message);
     } finally {
       setLoading(false);
@@ -59,7 +61,7 @@ export const LoginPage: React.FC = () => {
               <div className="flex justify-center mb-2">
                 <img
                   src="/images/login-flower.png"
-                  alt="Flower"
+                  alt={t('brand.logoAlt')}
                   className="w-9 h-11 object-contain drop-shadow-xs"
                 />
               </div>
@@ -67,10 +69,10 @@ export const LoginPage: React.FC = () => {
                 memoire
               </h1>
               <h2 className="font-serif text-xl font-medium text-[#292747] mt-2">
-                Welcome back
+                {t('auth.welcome')}
               </h2>
               <p className="text-xs text-[#64617E] mt-1 font-sans">
-                Log in to continue your journey with Memoire.
+                {t('auth.loginSubtitle')}
               </p>
             </div>
 
@@ -92,7 +94,7 @@ export const LoginPage: React.FC = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email address"
+                    placeholder={t('auth.email')}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                 </div>
@@ -107,7 +109,7 @@ export const LoginPage: React.FC = () => {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password"
+                    placeholder={t('auth.password')}
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                   <button
@@ -129,13 +131,13 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="w-3.5 h-3.5 rounded border-[#E8DFD3] text-[#5E7A63] focus:ring-0 cursor-pointer"
                   />
-                  <span>Remember me</span>
+                  <span>{t('auth.remember')}</span>
                 </label>
                 <Link
                   to="/forgot-password"
                   className="text-[#64617E] hover:text-[#292747] transition-colors"
                 >
-                  Forgot password?
+                  {t('auth.forgotPassword')}
                 </Link>
               </div>
 
@@ -145,7 +147,7 @@ export const LoginPage: React.FC = () => {
                 disabled={loading}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#5E7A63] hover:bg-[#506954] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 active:scale-[0.99] mt-1"
               >
-                <span>{loading ? 'Logging in...' : 'Log in'}</span>
+                <span>{loading ? t('auth.loggingIn') : t('auth.login')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -156,7 +158,7 @@ export const LoginPage: React.FC = () => {
                 <div className="w-full border-t border-[#E8DFD3]/80"></div>
               </div>
               <span className="relative px-3 bg-[#FDFBF7] text-[11px] text-[#64617E]">
-                or continue with
+                {t('auth.orContinue')}
               </span>
             </div>
 
@@ -165,12 +167,12 @@ export const LoginPage: React.FC = () => {
 
             {/* Sign Up Link */}
             <div className="text-center mt-5 text-xs text-[#64617E]">
-              Don't have an account?{' '}
+              {t('auth.noAccount')}{' '}
               <Link
                 to="/register"
                 className="text-[#292747] font-semibold hover:underline"
               >
-                Sign up
+                {t('auth.signup')}
               </Link>
             </div>
           </div>

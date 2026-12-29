@@ -13,6 +13,7 @@ import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { ImageLightbox } from '../common/ImageLightbox';
 import type { AnonymousCapsule } from '../../types';
+import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 interface AnonymousCardProps {
   item: AnonymousCapsule;
@@ -39,6 +40,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
   onRequireAuth,
 }) => {
   const { user } = useAuth();
+  const { language, t } = useLanguage();
   const [likesCount, setLikesCount] = useState(item.likes_count || 0);
   const [isLiked, setIsLiked] = useState(Boolean(item.is_liked));
   const [likeLoading, setLikeLoading] = useState(false);
@@ -48,7 +50,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useLanguageMessage();
 
   const shareMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -62,7 +64,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
     item.content.length > 140
       ? `${item.content.slice(0, 140).trim()}...`
       : item.content;
-  const shareText = `"${shareExcerpt}" — Memoire Anonymous Wall`;
+  const shareText = `"${shareExcerpt}" — Memoire ${t('nav.anonymousWall')}`;
 
   useEffect(() => {
     if (!showShareMenu && !showMoreMenu) return;
@@ -133,7 +135,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
     if (typeof navigator.share !== 'function') return;
     try {
       await navigator.share({
-        title: 'Memoire Anonymous Wall',
+        title: `Memoire ${t('nav.anonymousWall')}`,
         text: shareText,
         url: shareUrl,
       });
@@ -174,7 +176,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
       onDeleted?.(item.id);
     } catch (err: unknown) {
       setDeleteError(
-        err instanceof Error ? err.message : 'Gagal menghapus cerita.'
+        err instanceof Error ? err.message : t('story.deleteFailed')
       );
       setConfirmDelete(false);
     } finally {
@@ -196,12 +198,12 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-medium text-xs sm:text-sm text-[#292747]">
-              Anonymous
+              {t('story.anonymous')}
             </span>
             {item.created_at && (
               <span
                 className="text-[11px] text-[#64617E]"
-                title={new Date(item.created_at).toLocaleString('id-ID')}
+                title={new Date(item.created_at).toLocaleString(language === 'id' ? 'id-ID' : 'en-US')}
               >
                 · {formatShortDateTime(item.created_at)}
               </span>
@@ -223,8 +225,8 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                     setShowMoreMenu((prev) => !prev);
                     setConfirmDelete(false);
                   }}
-                  aria-label="Opsi cerita"
-                  title="Opsi"
+                  aria-label={t('story.options')}
+                  title={t('story.optionsTitle')}
                   className={`p-1.5 rounded-full transition-colors cursor-pointer ${
                     showMoreMenu
                       ? 'bg-[#FAF6F0] text-[#292747]'
@@ -239,7 +241,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                     {confirmDelete ? (
                       <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
                         <p className="text-[11px] text-rose-700 font-medium text-center">
-                          Hapus cerita ini?
+                          {t('story.confirmDelete')}
                         </p>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -248,7 +250,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                             disabled={deleteLoading}
                             className="flex-1 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium cursor-pointer disabled:opacity-50"
                           >
-                            {deleteLoading ? 'Menghapus...' : 'Ya, Hapus'}
+                            {deleteLoading ? t('story.deleting') : t('common.yesDelete')}
                           </button>
                           <button
                             type="button"
@@ -259,7 +261,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                             disabled={deleteLoading}
                             className="flex-1 py-1 rounded-lg bg-white border border-[#E8DFD3] text-[11px] text-[#64617E] hover:text-[#292747] cursor-pointer"
                           >
-                            Batal
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </div>
@@ -270,7 +272,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                         className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>Hapus</span>
+                        <span>{t('common.delete')}</span>
                       </button>
                     )}
                   </div>
@@ -289,7 +291,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
             {item.images.length === 1 ? (
               <img
                 src={item.images[0].img_url}
-                alt="Story photo"
+                alt={t('story.photoAlt')}
                 onClick={() => setLightboxIndex(0)}
                 className="block w-auto max-w-full h-auto max-h-[520px] object-cover rounded-2xl border border-[#E8DFD3] hover:opacity-95 transition-opacity cursor-pointer"
               />
@@ -299,7 +301,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                   <img
                     key={img.id}
                     src={img.img_url}
-                    alt="Story photo"
+                    alt={t('story.photoAlt')}
                     onClick={() => setLightboxIndex(idx)}
                     className="w-[calc(50%-0.25rem)] h-72 shrink-0 object-cover rounded-2xl border border-[#E8DFD3] hover:opacity-95 transition-opacity cursor-pointer"
                   />
@@ -348,7 +350,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                 className={`flex items-center gap-1.5 transition-colors cursor-pointer group/share ${
                   showShareMenu ? 'text-[#7967AA]' : 'hover:text-[#7967AA]'
                 }`}
-                title="Bagikan link cerita ke media sosial"
+                title={t('story.shareTitle')}
               >
                 <div
                   className={`p-1.5 rounded-full transition-colors ${
@@ -359,7 +361,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                 >
                   <Share2 className="w-4 h-4" />
                 </div>
-                <span className="text-[11px]">Bagikan</span>
+                <span className="text-[11px]">{t('story.share')}</span>
               </button>
 
               {showShareMenu && (
@@ -367,7 +369,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-[#292747] flex items-center gap-1.5">
                       <Link2 className="w-3.5 h-3.5 text-[#7967AA]" />
-                      Bagikan Link Cerita
+                      {t('story.shareLink')}
                     </span>
                   </div>
 
@@ -388,12 +390,12 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                       {copiedLink ? (
                         <>
                           <Check className="w-3 h-3" />
-                          <span>Tersalin</span>
+                          <span>{t('common.copied')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3 h-3" />
-                          <span>Salin</span>
+                          <span>{t('common.copy')}</span>
                         </>
                       )}
                     </button>
@@ -423,7 +425,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
                         onClick={handleNativeShare}
                         className="w-full py-1.5 rounded-xl border border-[#DCD0E9] bg-[#DCD0E9]/20 hover:bg-[#DCD0E9]/40 text-[11px] font-medium text-[#292747] transition-colors cursor-pointer"
                       >
-                        Bagikan lewat Aplikasi Lain...
+                        {t('story.shareOtherApps')}
                       </button>
                     )}
                 </div>

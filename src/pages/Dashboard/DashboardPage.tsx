@@ -15,6 +15,8 @@ import { CreateCapsuleModal } from '../../components/dashboard/CreateCapsuleModa
 import { JoinCapsuleModal } from '../../components/dashboard/JoinCapsuleModal';
 import { CapsuleDetailsModal } from '../../components/dashboard/CapsuleDetailsModal';
 import { AdminEmoticonsPanel } from '../../components/dashboard/AdminEmoticonsPanel';
+import { SettingsPanel } from '../../components/dashboard/SettingsPanel';
+import { useLanguage } from '../../i18n/LanguageContext';
 import type {
   AnonymousCapsule,
   CapsuleItem,
@@ -24,6 +26,7 @@ import type {
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   // Navigation tab: 'wall' (Anonymous Wall) | 'capsules' (Time Capsules) | 'emoticons' (Admin CRUD)
   const [activeTab, setActiveTab] = useState<DashboardTab>('wall');
@@ -238,24 +241,28 @@ export const DashboardPage: React.FC = () => {
               <div>
                 <h1 className="font-serif text-xl sm:text-2xl font-medium tracking-wide text-[#292747]">
                   {activeTab === 'wall'
-                    ? 'Anonymous Wall'
+                    ? t('nav.anonymousWall')
                     : activeTab === 'capsules'
-                    ? 'Time Capsules'
-                    : 'Manage Moods'}
+                    ? t('nav.timeCapsules')
+                    : activeTab === 'emoticons'
+                      ? t('nav.manageMoods')
+                      : t('settings.title')}
                 </h1>
                 <p className="text-[11px] text-[#64617E]">
                   {activeTab === 'wall'
-                    ? 'Unsaid thoughts whispered to the world'
+                    ? t('dashboard.wallSubtitle')
                     : activeTab === 'capsules'
-                    ? 'Personal and shared sealed vaults'
-                    : 'Admin panel for Memoire mood & emoticon options'}
+                      ? t('dashboard.capsulesSubtitle')
+                      : activeTab === 'emoticons'
+                        ? t('dashboard.moodsSubtitle')
+                        : t('settings.subtitle')}
                 </p>
               </div>
 
-              <button
+              {activeTab !== 'settings' && <button
                 type="button"
                 onClick={handleRefresh}
-                title="Refresh Stream"
+                title={t('dashboard.refresh')}
                 className="p-2 rounded-full hover:bg-[#FAF6F0] text-[#64617E] hover:text-[#292747] transition-all cursor-pointer active:rotate-180"
               >
                 <RotateCw
@@ -265,11 +272,11 @@ export const DashboardPage: React.FC = () => {
                       : ''
                   }`}
                 />
-              </button>
+              </button>}
             </div>
 
             {/* Segmented Tabs (Twitter "For you" / "Following" style) */}
-            <div className="flex border-t border-[#E8DFD3]/60">
+            {activeTab !== 'settings' && <div className="flex border-t border-[#E8DFD3]/60">
               <button
                 type="button"
                 onClick={() => setActiveTab('wall')}
@@ -279,7 +286,7 @@ export const DashboardPage: React.FC = () => {
                     : 'text-[#64617E] hover:bg-[#FAF6F0]'
                 }`}
               >
-                <span>Anonymous Wall</span>
+                <span>{t('nav.anonymousWall')}</span>
                 {activeTab === 'wall' && (
                   <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
                 )}
@@ -295,7 +302,7 @@ export const DashboardPage: React.FC = () => {
                 }`}
               >
                 <span>
-                  My Capsules ({capsulesPagination?.total ?? capsuleItems.length})
+                  {t('dashboard.myCapsules')} ({capsulesPagination?.total ?? capsuleItems.length})
                 </span>
                 {activeTab === 'capsules' && (
                   <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
@@ -312,28 +319,28 @@ export const DashboardPage: React.FC = () => {
                       : 'text-[#64617E] hover:bg-[#FAF6F0]'
                   }`}
                 >
-                  <span>Manage Moods</span>
+                  <span>{t('nav.manageMoods')}</span>
                   {activeTab === 'emoticons' && (
                     <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
                   )}
                 </button>
               )}
-            </div>
+            </div>}
           </header>
 
           {/* Active Filter Bar (if searching or filtering mood) */}
-          {(searchQuery.trim() || selectedMoodFilter !== null) && (
+          {activeTab !== 'settings' && (searchQuery.trim() || selectedMoodFilter !== null) && (
             <div className="px-4 py-2 bg-[#FAF6F0] border-b border-[#E8DFD3] flex items-center justify-between text-xs text-[#64617E]">
               <div className="flex items-center gap-2 truncate">
-                <span className="font-medium text-[#292747]">Filter aktif:</span>
+                <span className="font-medium text-[#292747]">{t('dashboard.activeFilter')}</span>
                 {searchQuery && (
                   <span className="bg-white border border-[#E8DFD3] px-2 py-0.5 rounded-md truncate">
-                    Pencarian: "{searchQuery}"
+                    {t('dashboard.search')} "{searchQuery}"
                   </span>
                 )}
                 {selectedMoodFilter && (
                   <span className="bg-[#DCD0E9]/40 border border-[#DCD0E9] px-2 py-0.5 rounded-md">
-                    Mood: {emoticons.find((e) => e.id === selectedMoodFilter)?.name}
+                    {t('composer.mood')} {emoticons.find((e) => e.id === selectedMoodFilter)?.name}
                   </span>
                 )}
               </div>
@@ -345,7 +352,7 @@ export const DashboardPage: React.FC = () => {
                 }}
                 className="text-[11px] text-[#7967AA] hover:underline shrink-0 ml-2 cursor-pointer"
               >
-                Reset
+                {t('common.reset')}
               </button>
             </div>
           )}
@@ -364,16 +371,16 @@ export const DashboardPage: React.FC = () => {
               {wallLoading && anonymousItems.length === 0 ? (
                 <div className="py-16 text-center text-[#64617E] text-xs space-y-2">
                   <div className="w-8 h-8 rounded-full border-2 border-[#5E7A63] border-t-transparent animate-spin mx-auto" />
-                  <p>Memuat bisikan cerita...</p>
+                  <p>{t('dashboard.loadingWhispers')}</p>
                 </div>
               ) : anonymousItems.length === 0 ? (
                 <div className="py-20 px-6 text-center space-y-3">
                   <div className="text-3xl select-none">🍃</div>
                   <h3 className="font-serif text-lg font-medium text-[#292747]">
-                    Dinding Masih Sepi
+                    {t('dashboard.emptyWallTitle')}
                   </h3>
                   <p className="text-xs text-[#64617E] max-w-sm mx-auto leading-relaxed">
-                    Belum ada bisikan memori untuk kategori ini. Tulis cerita atau refleksi pertamamu di kotak atas!
+                    {t('dashboard.emptyWallBody')}
                   </p>
                 </div>
               ) : (
@@ -401,7 +408,7 @@ export const DashboardPage: React.FC = () => {
                         disabled={wallLoading}
                         className="px-4 py-2 rounded-full border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs text-[#292747] font-medium transition-colors cursor-pointer"
                       >
-                        {wallLoading ? 'Memuat...' : 'Muat Lebih Banyak Cerita'}
+                        {wallLoading ? t('dashboard.loading') : t('dashboard.loadMoreStories')}
                       </button>
                     </div>
                   )}
@@ -417,10 +424,10 @@ export const DashboardPage: React.FC = () => {
               <div className="p-4 sm:p-5 border-b border-[#E8DFD3] bg-[#FAF6F0]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-serif text-base font-medium text-[#292747]">
-                    Simpan Kenangan Bersama
+                    {t('dashboard.saveMemoriesTogether')}
                   </h3>
                   <p className="text-xs text-[#64617E] mt-0.5">
-                    Buat kapsul waktu terkunci bersama sahabat, atau bergabung ke kapsul yang ada.
+                    {t('dashboard.capsulesIntro')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -430,7 +437,7 @@ export const DashboardPage: React.FC = () => {
                     className="px-3.5 py-2 rounded-xl border border-[#E8DFD3] bg-white hover:bg-[#FAF6F0] text-xs font-medium text-[#292747] flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                   >
                     <KeyRound className="w-3.5 h-3.5 text-[#7967AA]" />
-                    <span>Join Kapsul</span>
+                    <span>{t('dashboard.join')}</span>
                   </button>
                   <button
                     type="button"
@@ -438,7 +445,7 @@ export const DashboardPage: React.FC = () => {
                     className="px-3.5 py-2 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Buat Kapsul</span>
+                    <span>{t('dashboard.createCapsule')}</span>
                   </button>
                 </div>
               </div>
@@ -447,16 +454,16 @@ export const DashboardPage: React.FC = () => {
               {capsulesLoading && capsuleItems.length === 0 ? (
                 <div className="py-16 text-center text-[#64617E] text-xs space-y-2">
                   <div className="w-8 h-8 rounded-full border-2 border-[#5E7A63] border-t-transparent animate-spin mx-auto" />
-                  <p>Memeriksa kapsul kenanganmu...</p>
+                  <p>{t('dashboard.checkingCapsules')}</p>
                 </div>
               ) : capsuleItems.length === 0 ? (
                 <div className="py-20 px-6 text-center space-y-3">
                   <div className="text-3xl select-none">⏳</div>
                   <h3 className="font-serif text-lg font-medium text-[#292747]">
-                    Belum Ada Time Capsule
+                    {t('dashboard.emptyCapsulesTitle')}
                   </h3>
                   <p className="text-xs text-[#64617E] max-w-sm mx-auto leading-relaxed">
-                    Kamu belum memiliki atau mengikuti kapsul waktu. Mulai buat kapsul kenangan untuk masa depan bersama orang terdekat!
+                    {t('dashboard.emptyCapsulesBody')}
                   </p>
                   <button
                     type="button"
@@ -464,7 +471,7 @@ export const DashboardPage: React.FC = () => {
                     className="mt-2 px-4 py-2 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Buat Kapsul Pertama
+                    {t('dashboard.createFirstCapsule')}
                   </button>
                 </div>
               ) : (
@@ -490,8 +497,8 @@ export const DashboardPage: React.FC = () => {
                         className="px-4 py-2 rounded-full border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs text-[#292747] font-medium transition-colors cursor-pointer"
                       >
                         {capsulesLoading
-                          ? 'Memuat...'
-                          : 'Muat Lebih Banyak Kapsul'}
+                          ? t('dashboard.loading')
+                          : t('dashboard.loadMoreCapsules')}
                       </button>
                     </div>
                   )}
@@ -507,10 +514,11 @@ export const DashboardPage: React.FC = () => {
               onLoadingChange={setAdminEmoticonsLoading}
             />
           )}
+          {activeTab === 'settings' && <SettingsPanel />}
         </main>
 
         {/* Column 3: Right Sidebar (Widgets & Trends) */}
-        <RightSidebar
+        {activeTab !== 'settings' && <RightSidebar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           emoticons={emoticons}
@@ -519,7 +527,7 @@ export const DashboardPage: React.FC = () => {
           capsules={capsuleItems}
           onOpenCapsuleDetails={(id) => setSelectedCapsuleId(id)}
           onOpenCreateCapsule={() => setIsCreateCapsuleOpen(true)}
-        />
+        />}
       </div>
 
       {/* Modals */}

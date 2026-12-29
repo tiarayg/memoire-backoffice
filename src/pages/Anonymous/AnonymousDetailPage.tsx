@@ -5,11 +5,13 @@ import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { AnonymousCard } from '../../components/dashboard/AnonymousCard';
 import type { AnonymousCapsule } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const AnonymousDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const { t } = useLanguage();
 
   const [item, setItem] = useState<AnonymousCapsule | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,7 +35,7 @@ export const AnonymousDetailPage: React.FC = () => {
           setError(
             err instanceof Error
               ? err.message
-              : 'Cerita anonim tidak ditemukan.'
+              : t('anonymous.unavailable')
           );
         }
       } finally {
@@ -47,7 +49,7 @@ export const AnonymousDetailPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, t]);
 
   return (
     <div className="min-h-screen bg-[#F6F0E7] text-[#292747] flex flex-col items-center py-8 px-4">
@@ -61,8 +63,8 @@ export const AnonymousDetailPage: React.FC = () => {
             <ArrowLeft className="w-4 h-4" />
             <span>
               {isAuthenticated
-                ? 'Kembali ke Anonymous Wall'
-                : 'Masuk ke Memoire'}
+                ? t('anonymous.backWall')
+                : t('anonymous.signIn')}
             </span>
           </Link>
 
@@ -77,22 +79,22 @@ export const AnonymousDetailPage: React.FC = () => {
           {loading ? (
             <div className="py-16 text-center text-xs text-[#64617E] space-y-2">
               <div className="w-7 h-7 rounded-full border-2 border-[#5E7A63] border-t-transparent animate-spin mx-auto" />
-              <p>Membuka bisikan cerita...</p>
+              <p>{t('anonymous.loading')}</p>
             </div>
           ) : error || !item ? (
             <div className="py-16 px-6 text-center space-y-3">
               <div className="text-3xl">🍃</div>
               <h2 className="font-serif text-lg font-medium text-[#292747]">
-                Cerita Tidak Ditemukan
+                {t('anonymous.notFound')}
               </h2>
               <p className="text-xs text-[#64617E]">
-                {error || 'Link cerita ini mungkin sudah dihapus atau tidak tersedia.'}
+                {error || t('anonymous.unavailable')}
               </p>
               <Link
                 to={isAuthenticated ? '/dashboard' : '/login'}
                 className="inline-block mt-2 px-4 py-2 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium transition-colors"
               >
-                {isAuthenticated ? 'Kembali ke Dashboard' : 'Buka Memoire'}
+                {isAuthenticated ? t('anonymous.backDashboard') : t('anonymous.openMemoire')}
               </Link>
             </div>
           ) : (
@@ -107,20 +109,20 @@ export const AnonymousDetailPage: React.FC = () => {
         {!isAuthenticated && item && (
           <div className="p-4 rounded-2xl bg-[#FDFBF7] border border-[#E8DFD3] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
             <p className="text-[#64617E] text-center sm:text-left">
-              Ingin menyukai atau ikut membisikkan cerita anonim di Memoire?
+              {t('anonymous.invite')}
             </p>
             <div className="flex items-center gap-2 shrink-0">
               <Link
                 to="/login"
                 className="px-3.5 py-1.5 rounded-full border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 font-medium text-[#292747]"
               >
-                Log in
+                {t('auth.login')}
               </Link>
               <Link
                 to="/register"
                 className="px-3.5 py-1.5 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] font-medium text-white"
               >
-                Sign up
+                {t('auth.signup')}
               </Link>
             </div>
           </div>

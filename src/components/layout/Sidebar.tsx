@@ -6,10 +6,12 @@ import {
   Plus,
   Feather,
   Smile,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
-export type DashboardTab = 'wall' | 'capsules' | 'emoticons';
+export type DashboardTab = 'wall' | 'capsules' | 'emoticons' | 'settings';
 
 interface SidebarProps {
   activeTab: DashboardTab;
@@ -25,6 +27,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenJoinCapsule,
 }) => {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
 
   return (
     <aside className="w-[68px] sm:w-[88px] xl:w-[275px] shrink-0 sticky top-0 h-screen flex flex-col justify-between py-4 sm:py-6 px-2 sm:px-5 border-r border-[#E8DFD3] select-none bg-[#FDFBF7]">
@@ -32,7 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex items-center gap-2.5 px-2 xl:px-3">
           <img
             src="/images/login-flower.png"
-            alt="Memoire Flower"
+            alt={t('brand.logoAlt')}
             className="w-8 h-10 object-contain drop-shadow-xs"
           />
           <div className="hidden xl:block">
@@ -40,7 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               memoire
             </h1>
             <p className="text-[10px] text-[#64617E] tracking-tight">
-              A little space for what matters.
+              {t('brand.tagline')}
             </p>
           </div>
         </div>
@@ -60,7 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-5 h-5 shrink-0 ${activeTab === 'wall' ? 'text-[#7967AA]' : ''
                 }`}
             />
-            <span className="hidden xl:inline">Anonymous Wall</span>
+            <span className="hidden xl:inline">{t('nav.anonymousWall')}</span>
           </button>
 
           {/* Time Capsules */}
@@ -76,7 +79,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-5 h-5 shrink-0 ${activeTab === 'capsules' ? 'text-[#7967AA]' : ''
                 }`}
             />
-            <span className="hidden xl:inline">Time Capsules</span>
+            <span className="hidden xl:inline">{t('nav.timeCapsules')}</span>
           </button>
 
           {/* Join Capsule Action */}
@@ -86,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-3 rounded-full text-sm font-medium text-[#64617E] hover:bg-[#FAF6F0] hover:text-[#292747] transition-colors cursor-pointer"
           >
             <KeyRound className="w-5 h-5 shrink-0 text-[#7967AA]" />
-            <span className="hidden xl:inline">Join Capsule</span>
+            <span className="hidden xl:inline">{t('nav.joinCapsule')}</span>
           </button>
 
           {/* Admin Only: Emoticons Management */}
@@ -103,12 +106,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-5 h-5 shrink-0 ${activeTab === 'emoticons' ? 'text-[#7967AA]' : ''
                   }`}
               />
-              <span className="hidden xl:inline">Manage Moods</span>
+              <span className="hidden xl:inline">{t('nav.manageMoods')}</span>
               <span className="hidden xl:inline ml-auto text-[10px] px-2 py-0.5 rounded-full bg-[#DCD0E9]/60 text-[#292747] font-semibold">
-                Admin
+                {t('nav.admin')}
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('settings')}
+            title={t('nav.settings')}
+            aria-label={t('nav.settings')}
+            className={`w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-3 rounded-full text-sm font-medium transition-colors cursor-pointer ${activeTab === 'settings'
+                ? 'bg-[#FAF6F0] text-[#292747] font-semibold shadow-2xs border border-[#E8DFD3]'
+                : 'text-[#64617E] hover:bg-[#FAF6F0] hover:text-[#292747]'
+              }`}
+          >
+            <Settings
+              className={`w-5 h-5 shrink-0 ${activeTab === 'settings' ? 'text-[#7967AA]' : ''}`}
+            />
+            <span className="hidden xl:inline">{t('nav.settings')}</span>
+          </button>
         </nav>
 
         {/* Primary CTA */}
@@ -117,10 +136,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onOpenCreateCapsule}
             className="w-full py-3 px-4 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white font-medium text-sm flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 cursor-pointer"
-            title="Create Time Capsule"
+            title={t('nav.createCapsule')}
           >
             <Plus className="w-5 h-5" />
-            <span className="hidden xl:inline">New Capsule</span>
+            <span className="hidden xl:inline">{t('nav.newCapsule')}</span>
           </button>
         </div>
       </div>
@@ -134,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <div className="hidden xl:block min-w-0">
               <p className="text-xs font-semibold text-[#292747] truncate">
-                {user?.name || 'Memoire User'}
+                {user?.name || t('nav.user')}
               </p>
               <p className="text-[11px] text-[#64617E] truncate">
                 {user?.email || ''}
@@ -146,7 +165,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={logout}
             className="p-1.5 rounded-full hover:bg-rose-50 text-[#64617E] hover:text-rose-600 transition-colors cursor-pointer"
-            title="Keluar"
+            title={t('nav.logout')}
+            aria-label={t('nav.logout')}
           >
             <LogOut className="w-4 h-4" />
           </button>

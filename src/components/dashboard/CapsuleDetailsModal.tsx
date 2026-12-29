@@ -15,6 +15,7 @@ import {
 import { apiRequest } from '../../services/api';
 import { ImageLightbox, type LightboxImageItem } from '../common/ImageLightbox';
 import type { CapsuleDetailsResponse, Emoticon } from '../../types';
+import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -34,9 +35,10 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   onUpdate,
   emoticons,
 }) => {
+  const { language, t } = useLanguage();
   const [data, setData] = useState<CapsuleDetailsResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLanguageMessage();
   const [lightboxState, setLightboxState] = useState<{
     images: LightboxImageItem[];
     index: number;
@@ -56,7 +58,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   // Confirm Open form state
   const [secretKey, setSecretKey] = useState('');
   const [confirming, setConfirming] = useState(false);
-  const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
+  const [confirmMessage, setConfirmMessage] = useLanguageMessage();
 
   const previewsRef = useRef<string[]>([]);
 
@@ -88,12 +90,12 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       setData(res.data);
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Gagal memuat isi kapsul.'
+        err instanceof Error ? err.message : t('details.loadFailed')
       );
     } finally {
       setLoading(false);
     }
-  }, [capsuleId]);
+  }, [capsuleId, setError, t]);
 
   useEffect(() => {
     if (isOpen && capsuleId) {
@@ -105,7 +107,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
         void fetchDetails();
       });
     }
-  }, [isOpen, capsuleId, fetchDetails]);
+  }, [isOpen, capsuleId, fetchDetails, setConfirmMessage]);
 
   if (!isOpen) return null;
 
@@ -122,7 +124,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
 
     const remainingSlots = MAX_FILES - images.length;
     if (remainingSlots <= 0) {
-      setError(`Maksimal ${MAX_FILES} foto per memori.`);
+      setError(t('details.maxPhotos', { max: MAX_FILES }));
       return;
     }
 
@@ -131,12 +133,12 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
 
     if (oversized.length > 0) {
       messages.push(
-        `${oversized.length} file dilewati karena ukurannya melebihi 10 MB.`
+        t('details.skippedFiles', { count: oversized.length })
       );
     }
     if (validSize.length > remainingSlots) {
       messages.push(
-        `Maksimal ${MAX_FILES} foto per memori; hanya ${remainingSlots} foto tambahan yang dilampirkan.`
+        t('details.photoLimit', { max: MAX_FILES, remaining: remainingSlots })
       );
     }
     if (messages.length > 0) {
@@ -163,7 +165,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     e.preventDefault();
     if (!capsuleId) return;
     if (activeEmoticonId === null) {
-      setError('Daftar mood belum tersedia. Muat ulang halaman.');
+      setError(t('details.moodsUnavailable'));
       return;
     }
     setError(null);
@@ -193,7 +195,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       setError(
         err instanceof Error
           ? err.message
-          : 'Gagal menambahkan memori ke kapsul.'
+          : t('details.addFailed')
       );
     } finally {
       setSubmittingContent(false);
@@ -218,7 +220,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
       onUpdate();
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Konfirmasi buka kapsul gagal.'
+        err instanceof Error ? err.message : t('details.confirmFailed')
       );
     } finally {
       setConfirming(false);
@@ -241,7 +243,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 {data?.capsule?.is_open ? '✨' : '⏳'}
               </span>
               <h2 className="font-serif text-xl font-medium text-[#292747]">
-                {data?.capsule?.name || 'Capsule Details'}
+                {data?.capsule?.name || t('details.title')}
               </h2>
             </div>
             {data?.capsule?.unique_id && (
@@ -276,7 +278,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
 
           {loading ? (
             <div className="py-12 text-center text-[#64617E] text-xs">
-              Membuka segel kapsul...
+              {t('details.loading')}
             </div>
           ) : data ? (
             <>
@@ -290,8 +292,8 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#64617E]">
                   <span className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-[#7967AA]" />
-                    Target Buka:{' '}
-                    {new Date(data.capsule.date_open).toLocaleString()}
+                    {t('details.targetDate')}{' '}
+                    {new Date(data.capsule.date_open).toLocaleString(language === 'id' ? 'id-ID' : 'en-US')}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
@@ -306,19 +308,19 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                   >
                     {data.capsule.is_open ? (
                       <>
-                        <Unlock className="w-3 h-3" /> Terbuka
+                        <Unlock className="w-3 h-3" /> {t('capsule.open')}
                       </>
                     ) : isReadyToOpen && data.membership.is_confirm_to_open ? (
                       <>
-                        <Clock className="w-3 h-3" /> Menunggu Anggota Lain
+                        <Clock className="w-3 h-3" /> {t('details.waitingOthers')}
                       </>
                     ) : isReadyToOpen ? (
                       <>
-                        <Key className="w-3 h-3" /> Siap Dibuka
+                        <Key className="w-3 h-3" /> {t('capsule.ready')}
                       </>
                     ) : (
                       <>
-                        <Lock className="w-3 h-3" /> Masih Tersegel
+                        <Lock className="w-3 h-3" /> {t('details.stillSealed')}
                       </>
                     )}
                   </span>
@@ -330,9 +332,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-medium">Kapsul ini masih tersegel</p>
+                    <p className="font-medium">{t('details.sealedTitle')}</p>
                     <p className="text-amber-800/80 mt-0.5">
-                      Anda hanya dapat melihat memori yang Anda simpan sendiri. Memori anggota lain akan otomatis terungkap setelah waktu buka terlampaui dan seluruh anggota mengonfirmasi kuncinya.
+                      {t('details.sealedBody')}
                     </p>
                   </div>
                 </div>
@@ -340,7 +342,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs leading-relaxed flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <p>
-                    Kapsul telah dibuka! Seluruh kenangan dan pesan dari semua anggota kini dapat dinikmati bersama 🎉
+                    {t('details.openCelebration')}
                   </p>
                 </div>
               )}
@@ -351,17 +353,17 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                   <div className="flex items-center gap-2">
                     <Key className="w-4 h-4 text-[#7967AA]" />
                     <h4 className="text-xs font-semibold text-[#292747]">
-                      Konfirmasi Buka Kapsul
+                      {t('details.confirmTitle')}
                     </h4>
                   </div>
                   <p className="text-[11px] text-[#64617E]">
-                    Waktu target pembukaan sudah tiba! Masukkan secret key pribadi yang Anda gunakan saat membuat/join kapsul ini untuk menyetujui pembukaan.
+                    {t('details.confirmBody')}
                   </p>
                   <form onSubmit={handleConfirmOpen} className="flex gap-2">
                     <input
                       type="text"
                       required
-                      placeholder="Secret key pribadi Anda"
+                      placeholder={t('details.secretPlaceholder')}
                       value={secretKey}
                       onChange={(e) => setSecretKey(e.target.value)}
                       className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] focus:outline-none focus:border-[#7967AA]"
@@ -371,7 +373,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                       disabled={confirming}
                       className="px-4 py-2 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium cursor-pointer transition-colors disabled:opacity-50"
                     >
-                      {confirming ? 'Memproses...' : 'Konfirmasi Buka'}
+                      {confirming ? t('details.processing') : t('details.confirmOpen')}
                     </button>
                   </form>
                 </div>
@@ -381,9 +383,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/30 border border-[#7967AA]/40 text-[#292747] text-xs leading-relaxed flex items-start gap-2.5">
                   <Clock className="w-4 h-4 text-[#7967AA] shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-medium">Konfirmasi Anda sudah tercatat</p>
+                    <p className="font-medium">{t('details.confirmRecorded')}</p>
                     <p className="text-[#64617E] mt-0.5">
-                      Menunggu anggota lain memasukkan secret key pribadi mereka agar seluruh isi kapsul dapat dibuka bersama.
+                      {t('details.waitingMembers')}
                     </p>
                   </div>
                 </div>
@@ -392,7 +394,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
               {/* Action Button: Add Memory */}
               <div className="flex items-center justify-between pt-2">
                 <h3 className="font-serif text-base font-medium text-[#292747] flex items-center gap-1.5">
-                  <span>Memories Inside</span>
+                  <span>{t('details.memoriesInside')}</span>
                   <span className="text-xs font-sans text-[#64617E]">
                     ({data.contents.length})
                   </span>
@@ -403,7 +405,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                   className="px-3 py-1.5 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  {showAddForm ? 'Tutup Form' : 'Deposit Memory'}
+                  {showAddForm ? t('details.closeForm') : t('details.depositMemory')}
                 </button>
               </div>
 
@@ -414,13 +416,13 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                   className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD3] space-y-3.5 animate-in fade-in duration-200"
                 >
                   <h4 className="text-xs font-semibold text-[#292747]">
-                    Simpan Kenangan ke Kapsul
+                    {t('details.saveToCapsule')}
                   </h4>
 
                   {/* Mood Selector */}
                   <div>
                     <label className="block text-[11px] font-medium text-[#64617E] mb-1.5">
-                      Pilih Mood / Emosi:
+                      {t('details.chooseMood')}
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {emoticons.map((em) => (
@@ -445,7 +447,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                       type="text"
                       required
                       maxLength={255}
-                      placeholder="Judul memori..."
+                      placeholder={t('details.titlePlaceholder')}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-white border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
@@ -456,7 +458,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     <textarea
                       required
                       rows={3}
-                      placeholder="Tulis pesan atau cerita yang ingin Anda simpan..."
+                      placeholder={t('details.contentPlaceholder')}
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-white border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] resize-none"
@@ -468,7 +470,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E8DFD3] bg-white text-xs text-[#64617E] hover:text-[#292747] cursor-pointer">
                       <ImageIcon className="w-3.5 h-3.5" />
                       <span>
-                        Lampirkan Foto (Maks. {MAX_FILES}, {images.length}/{MAX_FILES})
+                        {t('details.attachPhotos', { max: MAX_FILES, count: images.length })}
                       </span>
                       <input
                         type="file"
@@ -485,14 +487,14 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                           <div key={src} className="relative">
                             <img
                               src={src}
-                              alt="Preview"
+                              alt={t('composer.preview')}
                               className="w-14 h-14 object-cover rounded-lg border border-[#E8DFD3]"
                             />
                             <button
                               type="button"
                               onClick={() => removeImage(i)}
                               className="absolute -top-1.5 -right-1.5 bg-black/70 hover:bg-black text-white p-0.5 rounded-full transition-colors cursor-pointer"
-                              title="Hapus lampiran"
+                              title={t('details.removeAttachment')}
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -508,7 +510,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                       onClick={() => setShowAddForm(false)}
                       className="px-3 py-1.5 rounded-xl text-xs text-[#64617E] hover:bg-[#E8DFD3]/60 cursor-pointer"
                     >
-                      Batal
+                      {t('common.cancel')}
                     </button>
                     <button
                       type="submit"
@@ -516,7 +518,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                       className="px-4 py-1.5 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Send className="w-3 h-3" />
-                      {submittingContent ? 'Menyimpan...' : 'Simpan ke Kapsul'}
+                      {submittingContent ? t('details.saving') : t('details.saveMemory')}
                     </button>
                   </div>
                 </form>
@@ -525,7 +527,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
               {/* Contents List */}
               {data.contents.length === 0 ? (
                 <div className="py-8 text-center text-[#64617E] text-xs bg-[#FAF6F0]/60 rounded-2xl border border-dashed border-[#E8DFD3]">
-                  Belum ada memori di dalam kapsul ini. Jadilah yang pertama menyimpan cerita!
+                  {t('details.emptyMemories')}
                 </div>
               ) : (
                 <div className="space-y-3.5">
@@ -536,7 +538,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-[#292747]">
-                          {item.author?.name || 'Anggota'}
+                          {item.author?.name || t('details.member')}
                         </span>
                         {item.emoticon && (
                           <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAF6F0] border border-[#E8DFD3] text-[#64617E]">
@@ -556,7 +558,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                           {item.images.length === 1 ? (
                             <img
                               src={item.images[0].img_url}
-                              alt="Memory attachment"
+                              alt={t('details.memoryAttachment')}
                               onClick={() =>
                                 setLightboxState({
                                   images: item.images!,
@@ -571,7 +573,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                                 <img
                                   key={img.id}
                                   src={img.img_url}
-                                  alt="Memory attachment"
+                                  alt={t('details.memoryAttachment')}
                                   onClick={() =>
                                     setLightboxState({
                                       images: item.images!,

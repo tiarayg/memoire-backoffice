@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Lock, Key, Calendar, Sparkles } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 interface CreateCapsuleModalProps {
   isOpen: boolean;
@@ -13,13 +14,14 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [description, setDescription] = useState('');
   const [dateOpen, setDateOpen] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLanguageMessage();
 
   if (!isOpen) return null;
 
@@ -28,23 +30,23 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     setError(null);
 
     if (password.length < 4) {
-      setError('Password kapsul minimal 4 karakter.');
+      setError(t('create.passwordMin'));
       return;
     }
 
     if (!dateOpen) {
-      setError('Tentukan tanggal kapsul dibuka.');
+      setError(t('create.dateRequired'));
       return;
     }
 
     const parsedDate = new Date(dateOpen);
     if (Number.isNaN(parsedDate.getTime())) {
-      setError('Format tanggal buka tidak valid.');
+      setError(t('create.dateInvalid'));
       return;
     }
 
     if (!secretKey.trim()) {
-      setError('Secret key pribadi wajib diisi.');
+      setError(t('create.secretRequired'));
       return;
     }
 
@@ -70,7 +72,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       setDateOpen('');
       setSecretKey('');
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal membuat kapsul waktu.');
+      setError(err instanceof Error ? err.message : t('create.failed'));
     } finally {
       setLoading(false);
     }
@@ -84,10 +86,10 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
             <span className="text-xl">⏳</span>
             <div>
               <h2 className="font-serif text-lg font-medium text-[#292747]">
-                Create a Time Capsule
+                {t('create.title')}
               </h2>
               <p className="text-[11px] text-[#64617E]">
-                Seal your shared memories until the right time arrives.
+                {t('create.subtitle')}
               </p>
             </div>
           </div>
@@ -110,13 +112,13 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-[#292747] mb-1">
-              Capsule Name <span className="text-red-500">*</span>
+              {t('create.name')} <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               required
               maxLength={255}
-              placeholder="e.g. Kenangan Sahabat 2026, Surat untuk Diri Sendiri"
+              placeholder={t('create.namePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
@@ -125,11 +127,11 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-[#292747] mb-1">
-              Description (Optional)
+              {t('create.description')}
             </label>
             <textarea
               rows={2}
-              placeholder="Catatan kecil tentang tujuan kapsul ini..."
+              placeholder={t('create.descriptionPlaceholder')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] resize-none"
@@ -139,7 +141,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-[#292747] mb-1">
-                Target Opening Date <span className="text-red-500">*</span>
+                {t('create.openingDate')} <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <Calendar className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -155,21 +157,21 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-[#292747] mb-1">
-                Capsule Password <span className="text-red-500">*</span>
+                {t('create.password')} <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="password"
                   required
-                  placeholder="Min. 4 karakter"
+                  placeholder={t('create.passwordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
                 />
               </div>
               <span className="text-[10px] text-[#64617E]">
-                Dibagikan ke teman yang diajak join
+                {t('create.passwordHint')}
               </span>
             </div>
           </div>
@@ -177,18 +179,18 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/20 border border-[#DCD0E9]">
             <label className="block text-xs font-medium text-[#292747] mb-1 flex items-center gap-1.5">
               <Key className="w-3.5 h-3.5 text-[#7967AA]" />
-              Personal Secret Key (Kunci Pribadi Anda) <span className="text-red-500">*</span>
+              {t('create.secretKey')} <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               required
-              placeholder="e.g. RahasiaPribadiku123"
+              placeholder={t('create.secretPlaceholder')}
               value={secretKey}
               onChange={(e) => setSecretKey(e.target.value)}
               className="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
             />
             <p className="text-[11px] text-[#64617E] mt-1.5 leading-relaxed">
-              Kunci ini adalah rahasia pribadi Anda yang digunakan untuk menyetujui pembukaan kapsul saat tanggal buka tiba. Jangan dibagikan ke anggota lain.
+              {t('create.secretHint')}
             </p>
           </div>
 
@@ -200,7 +202,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
               disabled={loading}
               className="px-4 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs font-medium text-[#64617E] transition-colors cursor-pointer"
             >
-              Batal
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -208,7 +210,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
               className="px-5 py-2.5 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-xs font-medium text-white flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50 cursor-pointer active:scale-98"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {loading ? 'Menyegel Kapsul...' : 'Segel & Buat Kapsul'}
+              {loading ? t('create.sealing') : t('create.submit')}
             </button>
           </div>
         </form>

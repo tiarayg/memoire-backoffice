@@ -10,6 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import type { CapsuleItem } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface CapsuleCardProps {
   item: CapsuleItem;
@@ -21,6 +22,7 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
   onOpenDetails,
 }) => {
   const [copied, setCopied] = useState(false);
+  const { language, t } = useLanguage();
   const { capsule, creator, total_members, confirmed_members } = item;
 
   const isTimeReached = new Date() >= new Date(capsule.date_open);
@@ -43,7 +45,7 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
           <button
             type="button"
             onClick={copyCode}
-            title="Klik untuk menyalin kode join kapsul"
+            title={t('capsule.copyJoinCode')}
             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#DCD0E9]/40 hover:bg-[#DCD0E9]/70 border border-[#DCD0E9] font-mono text-xs text-[#292747] font-semibold transition-colors cursor-pointer"
           >
             <span>{capsule.unique_id}</span>
@@ -54,7 +56,7 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
             )}
           </button>
           <span className="text-[11px] text-[#64617E]">
-            oleh <strong className="text-[#292747] font-medium">{creator.name}</strong>
+            {t('capsule.createdBy')} <strong className="text-[#292747] font-medium">{creator.name}</strong>
           </span>
         </div>
 
@@ -72,22 +74,22 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
           {capsule.is_open ? (
             <>
               <Unlock className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Terbuka</span>
+              <span>{t('capsule.open')}</span>
             </>
           ) : isTimeReached && item.is_confirm_to_open ? (
             <>
               <Check className="w-3.5 h-3.5 text-[#7967AA]" />
-              <span>Menunggu Anggota ({confirmed_members}/{total_members})</span>
+              <span>{t('capsule.waitingMembersCount', { confirmed: confirmed_members, total: total_members })}</span>
             </>
           ) : isTimeReached ? (
             <>
               <Key className="w-3.5 h-3.5 text-amber-700 animate-pulse" />
-              <span>Siap Dibuka</span>
+              <span>{t('capsule.ready')}</span>
             </>
           ) : (
             <>
               <Lock className="w-3.5 h-3.5" />
-              <span>Tersegel</span>
+              <span>{t('capsule.sealed')}</span>
             </>
           )}
         </span>
@@ -110,18 +112,18 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
         <div className="flex items-center gap-4 flex-wrap">
           <span className="flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-[#7967AA]" />
-            <span>Target: {new Date(capsule.date_open).toLocaleDateString()}</span>
+            <span>{t('capsule.target')} {new Date(capsule.date_open).toLocaleDateString(language === 'id' ? 'id-ID' : 'en-US')}</span>
           </span>
           <span className="flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-[#7967AA]" />
             <span>
-              {total_members} Anggota ({confirmed_members} konfirmasi)
+              {t('capsule.members', { total: total_members, confirmed: confirmed_members })}
             </span>
           </span>
         </div>
 
         <div className="flex items-center gap-1 text-[#7967AA] font-medium group-hover:translate-x-0.5 transition-transform">
-          <span>Lihat Kapsul</span>
+          <span>{t('capsule.view')}</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </div>
       </div>

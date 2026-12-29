@@ -3,6 +3,7 @@ import { Image as ImageIcon, Smile, X, Send } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import type { AnonymousCapsule, Emoticon } from '../../types';
+import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -19,6 +20,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
   onRequestCreateCapsule,
 }) => {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [content, setContent] = useState('');
   const [selectedEmoticonId, setSelectedEmoticonId] = useState<number | null>(
     emoticons[0]?.id ?? null
@@ -27,7 +29,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLanguageMessage();
 
   const previewsRef = useRef<string[]>([]);
 
@@ -61,7 +63,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
     const remainingSlots = MAX_FILES - images.length;
     if (remainingSlots <= 0) {
-      setError(`Maksimal ${MAX_FILES} foto per cerita.`);
+      setError(t('composer.maxPhotos', { max: MAX_FILES }));
       return;
     }
 
@@ -70,12 +72,12 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
     if (oversized.length > 0) {
       messages.push(
-        `${oversized.length} file dilewati karena ukurannya melebihi 10 MB.`
+        t('composer.skippedFiles', { count: oversized.length })
       );
     }
     if (validSize.length > remainingSlots) {
       messages.push(
-        `Maksimal ${MAX_FILES} foto per cerita; hanya ${remainingSlots} foto tambahan yang dilampirkan.`
+        t('composer.photoLimit', { max: MAX_FILES, remaining: remainingSlots })
       );
     }
     if (messages.length > 0) {
@@ -102,7 +104,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
     e.preventDefault();
     if (!content.trim() || !user) return;
     if (activeEmoticonId === null) {
-      setError('Daftar mood belum tersedia. Muat ulang halaman atau hubungi admin.');
+      setError(t('composer.moodsUnavailable'));
       return;
     }
 
@@ -133,7 +135,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
       setError(
         err instanceof Error
           ? err.message
-          : 'Gagal mengirim cerita ke dinding anonim.'
+          : t('composer.postFailed')
       );
     } finally {
       setLoading(false);
@@ -164,7 +166,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
           <textarea
             required
             rows={3}
-            placeholder="Bisikkan ceritamu ke dinding anonim... (identitasmu tetap rahasia)"
+            placeholder={t('composer.placeholder')}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             className="w-full px-3 py-2.5 rounded-xl bg-[#FAF6F0]/60 border border-[#E8DFD3]/70 focus:border-[#7967AA] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none resize-none transition-colors"
@@ -178,7 +180,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF6F0] border border-[#E8DFD3] hover:border-[#7967AA] text-xs text-[#292747] transition-colors cursor-pointer"
             >
               <Smile className="w-3.5 h-3.5 text-[#7967AA]" />
-              <span>Mood: {currentEmoticon?.name || 'Pilih Mood'}</span>
+              <span>{t('composer.mood')} {currentEmoticon?.name || t('composer.chooseMood')}</span>
             </button>
 
             {showEmoticonPicker && (
@@ -211,7 +213,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
                 <div key={url} className="relative group">
                   <img
                     src={url}
-                    alt="preview"
+                    alt={t('composer.preview')}
                     className="w-16 h-16 object-cover rounded-xl border border-[#E8DFD3]"
                   />
                   <button
@@ -231,7 +233,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
             <div className="flex items-center gap-1.5 text-[#64617E]">
               <label
                 className="p-2 rounded-full hover:bg-[#FAF6F0] hover:text-[#292747] transition-colors cursor-pointer flex items-center gap-1"
-                title="Lampirkan foto (maks. 5 file, 10MB/file)"
+                title={t('composer.attachPhoto')}
               >
                 <ImageIcon className="w-4 h-4 text-[#7967AA]" />
                 {images.length > 0 && (
@@ -253,9 +255,9 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
                 type="button"
                 onClick={onRequestCreateCapsule}
                 className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] text-[#64617E] hover:text-[#292747] hover:bg-[#FAF6F0] border border-transparent hover:border-[#E8DFD3] transition-colors cursor-pointer"
-                title="Atau buat Time Capsule tersegel bersama teman"
+                title={t('composer.createCapsuleShortcut')}
               >
-                <span>⏳ Buat Time Capsule</span>
+                <span>⏳ {t('composer.createTimeCapsule')}</span>
               </button>
             </div>
 
@@ -265,7 +267,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
               className="px-4 py-2 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-40 disabled:pointer-events-none cursor-pointer active:scale-98"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{loading ? 'Mengirim...' : 'Bisikkan ke Wall'}</span>
+              <span>{loading ? t('composer.sending') : t('composer.postToWall')}</span>
             </button>
           </div>
         </div>

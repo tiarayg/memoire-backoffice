@@ -5,10 +5,12 @@ import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
 import { GoogleLoginButton } from '../../components/auth/GoogleLoginButton';
 import type { User as UserType } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { t } = useLanguage();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -25,17 +27,17 @@ export const RegisterPage: React.FC = () => {
 
     // Validasi frontend
     if (password.length < 8) {
-      setError('Password harus memiliki minimal 8 karakter.');
+      setError(t('auth.passwordTooShort'));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Konfirmasi password tidak cocok.');
+      setError(t('auth.passwordMismatch'));
       return;
     }
 
     if (!agreeTerms) {
-      setError('Mohon setujui Ketentuan Layanan & Kebijakan Privasi.');
+      setError(t('auth.agreeRequired'));
       return;
     }
 
@@ -56,7 +58,7 @@ export const RegisterPage: React.FC = () => {
       navigate('/dashboard');
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : 'Pendaftaran gagal. Silakan coba kembali.';
+        err instanceof Error ? err.message : t('auth.registerFailed');
       setError(message);
     } finally {
       setLoading(false);
@@ -81,7 +83,7 @@ export const RegisterPage: React.FC = () => {
               <div className="flex justify-center mb-1.5">
                 <img
                   src="/images/login-flower.png"
-                  alt="Flower"
+                  alt={t('brand.logoAlt')}
                   className="w-9 h-11 object-contain drop-shadow-xs"
                 />
               </div>
@@ -89,10 +91,10 @@ export const RegisterPage: React.FC = () => {
                 memoire
               </h1>
               <h2 className="font-serif text-xl font-medium text-[#292747] mt-1.5">
-                Create your account
+                {t('auth.createAccount')}
               </h2>
               <p className="text-xs text-[#64617E] mt-0.5 font-sans">
-                Join Memoire and keep what matters close to your heart.
+                {t('auth.registerSubtitle')}
               </p>
             </div>
 
@@ -113,7 +115,7 @@ export const RegisterPage: React.FC = () => {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Full name"
+                    placeholder={t('auth.fullName')}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                 </div>
@@ -128,7 +130,7 @@ export const RegisterPage: React.FC = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email address"
+                    placeholder={t('auth.email')}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                 </div>
@@ -144,7 +146,7 @@ export const RegisterPage: React.FC = () => {
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password (min. 8 characters)"
+                    placeholder={t('auth.passwordMin')}
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                   <button
@@ -166,7 +168,7 @@ export const RegisterPage: React.FC = () => {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm password"
+                    placeholder={t('auth.confirmPassword')}
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
                   />
                 </div>
@@ -182,9 +184,9 @@ export const RegisterPage: React.FC = () => {
                   className="mt-0.5 w-3.5 h-3.5 rounded border-[#E8DFD3] text-[#5E7A63] focus:ring-0 cursor-pointer"
                 />
                 <label htmlFor="agreeTerms" className="cursor-pointer select-none leading-tight">
-                  I agree to the{' '}
-                  <span className="text-[#292747] underline">Terms of Service</span> and{' '}
-                  <span className="text-[#292747] underline">Privacy Policy</span>.
+                  {t('auth.agree')}{' '}
+                  <span className="text-[#292747] underline">{t('auth.terms')}</span> {t('auth.and')}{' '}
+                  <span className="text-[#292747] underline">{t('auth.privacy')}</span>.
                 </label>
               </div>
 
@@ -194,7 +196,7 @@ export const RegisterPage: React.FC = () => {
                 disabled={loading}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#5E7A63] hover:bg-[#506954] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 active:scale-[0.99] mt-1"
               >
-                <span>{loading ? 'Creating account...' : 'Create account'}</span>
+                <span>{loading ? t('auth.creatingAccount') : t('auth.createAccount')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -205,7 +207,7 @@ export const RegisterPage: React.FC = () => {
                 <div className="w-full border-t border-[#E8DFD3]/80"></div>
               </div>
               <span className="relative px-3 bg-[#FDFBF7] text-[11px] text-[#64617E]">
-                or continue with
+                {t('auth.orContinue')}
               </span>
             </div>
 
@@ -214,12 +216,12 @@ export const RegisterPage: React.FC = () => {
 
             {/* Link Log In */}
             <div className="text-center mt-4 text-xs text-[#64617E]">
-              Already have an account?{' '}
+              {t('auth.alreadyAccount')}{' '}
               <Link
                 to="/login"
                 className="text-[#292747] font-semibold hover:underline"
               >
-                Log in
+                {t('auth.login')}
               </Link>
             </div>
           </div>

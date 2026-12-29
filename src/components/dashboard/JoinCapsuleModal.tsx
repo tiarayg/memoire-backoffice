@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, KeyRound, Lock, Key, CheckCircle } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 interface JoinCapsuleModalProps {
   isOpen: boolean;
@@ -13,11 +14,12 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { t } = useLanguage();
   const [uniqueId, setUniqueId] = useState('');
   const [password, setPassword] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLanguageMessage();
 
   if (!isOpen) return null;
 
@@ -26,15 +28,15 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
     setError(null);
 
     if (!uniqueId.trim()) {
-      setError('Capsule Unique ID wajib diisi.');
+      setError(t('join.idRequired'));
       return;
     }
     if (!password) {
-      setError('Password kapsul wajib diisi.');
+      setError(t('join.passwordRequired'));
       return;
     }
     if (!secretKey.trim()) {
-      setError('Secret key pribadi Anda wajib diisi.');
+      setError(t('join.secretRequired'));
       return;
     }
 
@@ -57,7 +59,7 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
       setSecretKey('');
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Gagal bergabung dengan kapsul.'
+        err instanceof Error ? err.message : t('join.failed')
       );
     } finally {
       setLoading(false);
@@ -73,10 +75,10 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
             <span className="text-xl">🗝️</span>
             <div>
               <h2 className="font-serif text-lg font-medium text-[#292747]">
-                Join a Time Capsule
+                {t('join.title')}
               </h2>
               <p className="text-[11px] text-[#64617E]">
-                Enter the unique code and password provided by the creator.
+                {t('join.subtitle')}
               </p>
             </div>
           </div>
@@ -99,14 +101,14 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-[#292747] mb-1">
-              Capsule Unique ID <span className="text-red-500">*</span>
+              {t('join.id')} <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <KeyRound className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 required
-                placeholder="e.g. CAPS-A1B2C3D4"
+                placeholder={t('join.idPlaceholder')}
                 value={uniqueId}
                 onChange={(e) => setUniqueId(e.target.value.toUpperCase())}
                 className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] font-mono placeholder:font-sans placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
@@ -116,14 +118,14 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-[#292747] mb-1">
-              Capsule Password <span className="text-red-500">*</span>
+              {t('create.password')} <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="password"
                 required
-                placeholder="Password kapsul"
+                placeholder={t('join.passwordPlaceholder')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
@@ -134,18 +136,18 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/20 border border-[#DCD0E9]">
             <label className="block text-xs font-medium text-[#292747] mb-1 flex items-center gap-1.5">
               <Key className="w-3.5 h-3.5 text-[#7967AA]" />
-              Your Personal Secret Key <span className="text-red-500">*</span>
+              {t('join.secretKey')} <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               required
-              placeholder="e.g. KunciRahasiaku"
+              placeholder={t('join.secretPlaceholder')}
               value={secretKey}
               onChange={(e) => setSecretKey(e.target.value)}
               className="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
             />
             <p className="text-[11px] text-[#64617E] mt-1.5 leading-relaxed">
-              Kunci rahasia pribadi ini akan Anda gunakan untuk menyetujui pembukaan kapsul ketika tanggal target sudah terlampaui.
+              {t('join.secretHint')}
             </p>
           </div>
 
@@ -156,7 +158,7 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
               disabled={loading}
               className="px-4 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs font-medium text-[#64617E] transition-colors cursor-pointer"
             >
-              Batal
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -164,7 +166,7 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
               className="px-5 py-2.5 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-xs font-medium text-white flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50 cursor-pointer active:scale-98"
             >
               <CheckCircle className="w-3.5 h-3.5" />
-              {loading ? 'Bergabung...' : 'Gabung ke Kapsul'}
+              {loading ? t('join.joining') : t('join.submit')}
             </button>
           </div>
         </form>
