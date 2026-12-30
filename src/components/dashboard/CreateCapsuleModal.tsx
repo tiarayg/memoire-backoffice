@@ -6,9 +6,12 @@ import {
   Calendar,
   Sparkles,
   Feather,
+  ArrowLeft,
   Eye,
   EyeOff,
   Image as ImageIcon,
+  UserRound,
+  UsersRound,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
@@ -22,6 +25,7 @@ interface CreateCapsuleModalProps {
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+type CapsuleType = 'personal' | 'group';
 
 export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   isOpen,
@@ -30,6 +34,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   defaultEmoticonId,
 }) => {
   const { language, t } = useLanguage();
+  const [capsuleType, setCapsuleType] = useState<CapsuleType | null>(null);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -71,14 +76,21 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       })
     : null;
   const isFormValid =
+    capsuleType !== null &&
     name.trim().length > 0 &&
-    password.trim().length >= 4 &&
+    (capsuleType === 'personal' || password.trim().length >= 4) &&
     Boolean(hasValidPreviewDate) &&
-    secretKey.trim().length > 0 &&
+    (capsuleType === 'personal' || secretKey.trim().length > 0) &&
     (images.length === 0 ||
       (description.trim().length > 0 && defaultEmoticonId !== null));
 
   if (!isOpen) return null;
+
+  const closeModal = () => {
+    setCapsuleType(null);
+    setError(null);
+    onClose();
+  };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.currentTarget.files;
@@ -132,7 +144,9 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     e.preventDefault();
     setError(null);
 
-    if (password.trim().length < 4) {
+    if (!capsuleType) return;
+
+    if (capsuleType === 'group' && password.trim().length < 4) {
       setError(t('create.passwordMin'));
       return;
     }
@@ -148,7 +162,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       return;
     }
 
-    if (!secretKey.trim()) {
+    if (capsuleType === 'group' && !secretKey.trim()) {
       setError(t('create.secretRequired'));
       return;
     }
@@ -167,11 +181,16 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
 
     try {
       const formData = new FormData();
+      formData.append('capsule_type', capsuleType);
       formData.append('name', name.trim());
-      formData.append('password', password);
+      if (capsuleType === 'group') {
+        formData.append('password', password.trim());
+      }
       formData.append('description', description.trim());
       formData.append('date_open', parsedDate.toISOString());
-      formData.append('capsule_user_secret_key', secretKey.trim());
+      if (capsuleType === 'group') {
+        formData.append('capsule_user_secret_key', secretKey.trim());
+      }
 
       if (images.length > 0) {
         formData.append('emoticon_id', String(defaultEmoticonId));
@@ -186,7 +205,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       previewsRef.current = [];
       onSuccess();
-      onClose();
+      closeModal();
       setName('');
       setPassword('');
       setDescription('');
@@ -220,19 +239,92 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeModal}
             className="p-1.5 rounded-full hover:bg-[#E8DFD3]/60 text-[#64617E] hover:text-[#292747] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {!capsuleType ? (
+          <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-8">
+            <div className="mx-auto max-w-3xl">
+              <div className="mb-6 text-center">
+                <h3 className="font-serif text-xl font-medium text-[#292747]">
+                  {t('create.chooseTypeTitle')}
+                </h3>
+                <p className="mt-1 text-sm text-[#64617E]">
+                  {t('create.chooseTypeSubtitle')}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setPassword('');
+                    setSecretKey('');
+                    setCapsuleType('personal');
+                  }}
+                  className="group rounded-3xl border border-[#E8DFD3] bg-gradient-to-br from-white to-[#FAF6F0] p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#DCD0E9] hover:shadow-md sm:p-6"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DCD0E9] bg-[#DCD0E9]/35 text-[#7967AA] transition-colors group-hover:bg-[#DCD0E9]/60">
+                    <UserRound className="h-5 w-5" />
+                  </span>
+                  <h4 className="mt-4 font-serif text-lg font-medium text-[#292747]">
+                    {t('create.personalType')}
+                  </h4>
+                  <p className="mt-1 text-sm leading-relaxed text-[#64617E]">
+                    {t('create.personalTypeDescription')}
+                  </p>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#7967AA]">
+                    {t('create.chooseTypeAction')}
+                    <Sparkles className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setCapsuleType('group');
+                  }}
+                  className="group rounded-3xl border border-[#E8DFD3] bg-gradient-to-br from-white to-[#F1E7D8] p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#DCD0E9] hover:shadow-md sm:p-6"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#D8CDBC] bg-[#E8D7C2]/50 text-[#5E7A63] transition-colors group-hover:bg-[#E8D7C2]/80">
+                    <UsersRound className="h-5 w-5" />
+                  </span>
+                  <h4 className="mt-4 font-serif text-lg font-medium text-[#292747]">
+                    {t('create.groupType')}
+                  </h4>
+                  <p className="mt-1 text-sm leading-relaxed text-[#64617E]">
+                    {t('create.groupTypeDescription')}
+                  </p>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#5E7A63]">
+                    {t('create.chooseTypeAction')}
+                    <Sparkles className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:overflow-hidden">
           <div className="grid min-h-full grid-cols-1 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[minmax(0,1fr)]">
             <form
               onSubmit={handleSubmit}
               className="space-y-4 p-4 sm:p-6 lg:min-h-0 lg:overflow-y-auto"
             >
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setCapsuleType(null);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7967AA] transition-colors hover:text-[#5E7A63]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                {t('create.changeType')}
+              </button>
               {error && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
                   {error}
@@ -329,7 +421,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className={`grid grid-cols-1 gap-3.5 ${capsuleType === 'group' ? 'sm:grid-cols-2' : ''}`}>
                 <div>
                   <label className="block text-xs font-medium text-[#292747] mb-1">
                     {t('create.openingDate')} <span className="text-red-500">*</span>
@@ -346,67 +438,71 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[#292747] mb-1">
-                    {t('create.password')} <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      minLength={4}
-                      placeholder={t('create.passwordPlaceholder')}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      aria-label={t(
-                        showPassword
-                          ? 'create.hidePassword'
-                          : 'create.showPassword'
-                      )}
-                      aria-pressed={showPassword}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64617E] hover:text-[#292747] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7967AA] rounded-sm"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
+                {capsuleType === 'group' && (
+                  <div>
+                    <label className="block text-xs font-medium text-[#292747] mb-1">
+                      {t('create.password')} <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={4}
+                        placeholder={t('create.passwordPlaceholder')}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        aria-label={t(
+                          showPassword
+                            ? 'create.hidePassword'
+                            : 'create.showPassword'
+                        )}
+                        aria-pressed={showPassword}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64617E] hover:text-[#292747] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7967AA] rounded-sm"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                    <span className="text-[10px] text-[#64617E]">
+                      {t('create.passwordHint')}
+                    </span>
                   </div>
-                  <span className="text-[10px] text-[#64617E]">
-                    {t('create.passwordHint')}
-                  </span>
-                </div>
+                )}
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/20 border border-[#DCD0E9]">
-                <label className="block text-xs font-medium text-[#292747] mb-1 flex items-center gap-1.5">
-                  <Key className="w-3.5 h-3.5 text-[#7967AA]" />
-                  {t('create.secretKey')} <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder={t('create.secretPlaceholder')}
-                  value={secretKey}
-                  onChange={(e) => setSecretKey(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
-                />
-                <p className="text-[11px] text-[#64617E] mt-1.5 leading-relaxed">
-                  {t('create.secretHint')}
-                </p>
-              </div>
+              {capsuleType === 'group' && (
+                <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/20 border border-[#DCD0E9]">
+                  <label className="block text-xs font-medium text-[#292747] mb-1 flex items-center gap-1.5">
+                    <Key className="w-3.5 h-3.5 text-[#7967AA]" />
+                    {t('create.secretKey')} <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder={t('create.secretPlaceholder')}
+                    value={secretKey}
+                    onChange={(e) => setSecretKey(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
+                  />
+                  <p className="text-[11px] text-[#64617E] mt-1.5 leading-relaxed">
+                    {t('create.secretHint')}
+                  </p>
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={closeModal}
                   disabled={loading}
                   className="px-4 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs font-medium text-[#64617E] transition-colors cursor-pointer"
                 >
@@ -505,6 +601,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
             </aside>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

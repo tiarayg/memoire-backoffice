@@ -3,7 +3,8 @@ import {
   Lock,
   Unlock,
   Key,
-  Archive,
+  UserRound,
+  UsersRound,
   Calendar,
   Clock,
   Users,
@@ -28,6 +29,7 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
   const { capsule, creator, total_members, confirmed_members } = item;
 
   const isTimeReached = new Date() >= new Date(capsule.date_open);
+  const isPersonal = capsule.capsule_type === 'personal';
   const canShowDetails = capsule.is_unlocked;
   const isActuallyOpen = capsule.is_open && canShowDetails;
 
@@ -49,10 +51,17 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#DCD0E9] bg-[#DCD0E9]/35 text-[#7967AA]">
-            <Archive className="h-4 w-4" />
+            {isPersonal ? (
+              <UserRound className="h-4 w-4" />
+            ) : (
+              <UsersRound className="h-4 w-4" />
+            )}
           </span>
           <div className="min-w-0 space-y-1">
-            {capsule.unique_id && (
+            <span className="block truncate text-[10px] font-medium text-[#64617E]">
+              {t(isPersonal ? 'capsule.personal' : 'capsule.group')}
+            </span>
+            {!isPersonal && capsule.unique_id && (
               <button
                 type="button"
                 onClick={copyCode}
@@ -143,12 +152,14 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
             </span>
           </div>
         )}
-        <div className="flex min-w-0 items-center gap-2">
-          <Users className="h-3.5 w-3.5 shrink-0 text-[#7967AA]" />
-          <span className="truncate">
-            {t('capsule.members', { total: total_members, confirmed: confirmed_members })}
-          </span>
-        </div>
+        {!isPersonal && (
+          <div className="flex min-w-0 items-center gap-2">
+            <Users className="h-3.5 w-3.5 shrink-0 text-[#7967AA]" />
+            <span className="truncate">
+              {t('capsule.members', { total: total_members, confirmed: confirmed_members })}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between border-t border-[#E8DFD3]/60 pt-3 text-xs font-medium text-[#7967AA]">

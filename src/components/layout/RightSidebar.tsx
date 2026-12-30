@@ -146,9 +146,18 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-[#7967AA] block">
-                    {c.capsule.unique_id}
+                  <span className="text-[10px] font-medium text-[#64617E] block">
+                    {t(
+                      c.capsule.capsule_type === 'personal'
+                        ? 'capsule.personal'
+                        : 'capsule.group'
+                    )}
                   </span>
+                  {c.capsule.capsule_type === 'group' && (
+                    <span className="text-[10px] font-mono text-[#7967AA] block">
+                      {c.capsule.unique_id}
+                    </span>
+                  )}
                 </div>
               );
             })}

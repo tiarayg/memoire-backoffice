@@ -9,6 +9,8 @@ import {
   Clock,
   LogOut,
   Trash2,
+  UserRound,
+  UsersRound,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import { ImageLightbox, type LightboxImageItem } from '../common/ImageLightbox';
@@ -160,12 +162,17 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     }
   };
 
+  const canShowContents = Boolean(data?.capsule.is_unlocked);
+  const isCapsuleOpen = Boolean(
+    data &&
+      (data.capsule.is_open ||
+        (data.capsule.capsule_type === 'personal' && canShowContents))
+  );
   const isReadyToOpen = Boolean(
-    data?.capsule &&
-      !data.capsule.is_open &&
+    data?.capsule.capsule_type === 'group' &&
+      !isCapsuleOpen &&
       now >= new Date(data.capsule.date_open).getTime()
   );
-  const canShowContents = Boolean(data?.capsule.is_unlocked);
   const countdownSeconds = data
     ? Math.max(
         0,
@@ -195,7 +202,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                   : t('capsule.secretCapsule')}
               </h2>
             </div>
-            {data?.capsule?.is_unlocked && data.capsule.unique_id && (
+            {data?.capsule?.is_unlocked &&
+              data.capsule.capsule_type === 'group' &&
+              data.capsule.unique_id && (
               <span className="max-w-full break-all font-mono text-xs text-[#7967AA] bg-[#DCD0E9]/30 px-2 py-0.5 rounded-md mt-1 inline-block">
                 {data.capsule.unique_id}
               </span>
@@ -235,7 +244,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                 <aside className="order-2 lg:order-2 space-y-4">
                   <section className="min-w-0 p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-[#FAF6F0] to-[#F1E7D8] border border-[#E8DFD3] shadow-sm space-y-4">
                     <div className="flex items-start justify-end gap-3">
-                      {data.capsule.is_open && canShowContents ? (
+                      {isCapsuleOpen && canShowContents ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-medium">
                           <Unlock className="w-3.5 h-3.5" />
                           {t('capsule.open')}
@@ -260,6 +269,26 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
 
                     <div className="pt-3 border-t border-[#DCCFBE] space-y-4">
                       <div className="flex items-start gap-3 text-xs text-[#64617E]">
+                        {data.capsule.capsule_type === 'personal' ? (
+                          <UserRound className="w-4 h-4 mt-0.5 text-[#7967AA] shrink-0" />
+                        ) : (
+                          <UsersRound className="w-4 h-4 mt-0.5 text-[#7967AA] shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-[11px] uppercase tracking-wide text-[#817B8D]">
+                            {t('details.capsuleType')}
+                          </p>
+                          <p className="mt-0.5 text-sm font-medium text-[#292747]">
+                            {t(
+                              data.capsule.capsule_type === 'personal'
+                                ? 'capsule.personal'
+                                : 'capsule.group'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-3 text-xs text-[#64617E]">
                         <Calendar className="w-4 h-4 mt-0.5 text-[#7967AA] shrink-0" />
                         <div className="min-w-0">
                           <p className="text-[11px] uppercase tracking-wide text-[#817B8D]">
@@ -280,7 +309,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                             {t('details.status')}
                           </p>
                           <p className="mt-0.5 text-sm font-medium text-[#292747]">
-                            {data.capsule.is_open && canShowContents
+                            {isCapsuleOpen && canShowContents
                               ? t('capsule.open')
                               : isReadyToOpen && data.membership.is_confirm_to_open
                                 ? t('details.waitingOthers')
@@ -291,7 +320,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                         </div>
                       </div>
 
-                      {!data.capsule.is_open && (
+                      {!isCapsuleOpen && (
                         <div className="flex items-start gap-3 text-xs text-[#64617E]">
                           <Calendar className="w-4 h-4 mt-0.5 text-[#7967AA] shrink-0" />
                           <div className="min-w-0">
@@ -336,14 +365,16 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     </div>
                   </section>
 
-                  {data.capsule.is_open && canShowContents && (
+                  {isCapsuleOpen && canShowContents && (
                     <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs leading-relaxed flex items-start gap-2.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <p>{t('details.openCelebration')}</p>
                     </div>
                   )}
 
-                  {isReadyToOpen && !data.membership.is_confirm_to_open && (
+                  {data.capsule.capsule_type === 'group' &&
+                    isReadyToOpen &&
+                    !data.membership.is_confirm_to_open && (
                     <div className="p-4 rounded-2xl bg-[#DCD0E9]/30 border border-[#7967AA]/40 space-y-3">
                       <div className="flex items-center gap-2">
                         <Key className="w-4 h-4 text-[#7967AA]" />
@@ -374,7 +405,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     </div>
                   )}
 
-                  {isReadyToOpen && data.membership.is_confirm_to_open && (
+                  {data.capsule.capsule_type === 'group' &&
+                    isReadyToOpen &&
+                    data.membership.is_confirm_to_open && (
                     <div className="p-4 rounded-2xl bg-[#DCD0E9]/30 border border-[#7967AA]/40 text-[#292747] text-xs leading-relaxed flex items-start gap-2.5">
                       <Clock className="w-4 h-4 text-[#7967AA] shrink-0 mt-0.5" />
                       <div>
@@ -465,7 +498,13 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                         </h3>
                       </div>
 
-                      {data.contents.length === 0 ? (
+                      {data.contents.length === 0 && data.capsule.description ? (
+                        <article className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-[#FFFDF8] via-[#FAF6F0] to-[#F5EDDF] border border-[#E8DFD3] shadow-[0_8px_24px_rgba(66,54,37,0.07)]">
+                          <p className="break-words text-sm sm:text-base text-[#4E4B66] whitespace-pre-line leading-[1.85]">
+                            {data.capsule.description}
+                          </p>
+                        </article>
+                      ) : data.contents.length === 0 ? (
                         <div className="py-8 text-center text-[#64617E] text-xs bg-[#FAF6F0]/60 rounded-2xl border border-dashed border-[#E8DFD3]">
                           {t('details.emptyMemories')}
                         </div>

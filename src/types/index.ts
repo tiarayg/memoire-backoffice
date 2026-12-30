@@ -16,6 +16,7 @@ export interface CapsuleItem {
   capsule: {
     id: number;
     unique_id: string;
+    capsule_type: 'personal' | 'group';
     name?: string;
     description?: string | null;
     created_at?: string | null;
@@ -57,6 +58,7 @@ export interface CapsuleDetailsResponse {
   capsule: {
     id: number;
     unique_id: string;
+    capsule_type: 'personal' | 'group';
     name?: string;
     description?: string | null;
     created_at?: string | null;
