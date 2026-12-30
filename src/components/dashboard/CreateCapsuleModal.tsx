@@ -19,7 +19,7 @@ import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 interface CreateCapsuleModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (capsuleType: CapsuleType) => void;
   defaultEmoticonId: number | null;
 }
 
@@ -204,7 +204,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
 
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       previewsRef.current = [];
-      onSuccess();
+      onSuccess(capsuleType);
       closeModal();
       setName('');
       setPassword('');

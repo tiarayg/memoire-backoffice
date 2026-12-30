@@ -28,7 +28,7 @@ export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const { t } = useLanguage();
 
-  // Navigation tab: 'wall' (Anonymous Wall) | 'capsules' (Time Capsules) | 'emoticons' (Admin CRUD)
+  // Anonymous Wall is the home feed; capsule lists are split by type.
   const [activeTab, setActiveTab] = useState<DashboardTab>('wall');
 
   // Search & Mood filters
@@ -127,7 +127,10 @@ export const DashboardPage: React.FC = () => {
 
   // 3. Fetch Time Capsules (server-side search & pagination)
   const fetchCapsules = useCallback(
-    async (page = 1) => {
+    async (
+      page = 1,
+      capsuleType: DashboardTab | 'personal' | 'group' = activeTab
+    ) => {
       await Promise.resolve();
       setCapsulesLoading(true);
       try {
@@ -135,6 +138,11 @@ export const DashboardPage: React.FC = () => {
           page: String(page),
           limit: '10',
         });
+        if (capsuleType === 'personalCapsules' || capsuleType === 'personal') {
+          params.set('capsule_type', 'personal');
+        } else if (capsuleType === 'groupCapsules' || capsuleType === 'group') {
+          params.set('capsule_type', 'group');
+        }
         if (debouncedSearch) {
           params.set('search', debouncedSearch);
         }
@@ -162,7 +170,7 @@ export const DashboardPage: React.FC = () => {
         setCapsulesLoading(false);
       }
     },
-    [debouncedSearch]
+    [activeTab, debouncedSearch]
   );
 
   // Initial load for emoticons
@@ -189,7 +197,7 @@ export const DashboardPage: React.FC = () => {
   const handleRefresh = () => {
     if (activeTab === 'wall') {
       void fetchAnonymousWall(1);
-    } else if (activeTab === 'capsules') {
+    } else if (activeTab === 'personalCapsules' || activeTab === 'groupCapsules') {
       void fetchCapsules();
     } else {
       setEmoticonsRefreshKey((k) => k + 1);
@@ -242,17 +250,21 @@ export const DashboardPage: React.FC = () => {
                 <h1 className="font-serif text-xl sm:text-2xl font-medium tracking-wide text-[#292747]">
                   {activeTab === 'wall'
                     ? t('nav.anonymousWall')
-                    : activeTab === 'capsules'
-                    ? t('nav.timeCapsules')
-                    : activeTab === 'emoticons'
+                    : activeTab === 'personalCapsules'
+                      ? t('capsule.personal')
+                      : activeTab === 'groupCapsules'
+                        ? t('capsule.group')
+                        : activeTab === 'emoticons'
                       ? t('nav.manageMoods')
                       : t('settings.title')}
                 </h1>
                 <p className="text-[11px] text-[#64617E]">
                   {activeTab === 'wall'
                     ? t('dashboard.wallSubtitle')
-                    : activeTab === 'capsules'
-                      ? t('dashboard.capsulesSubtitle')
+                    : activeTab === 'personalCapsules'
+                      ? t('dashboard.personalCapsulesSubtitle')
+                      : activeTab === 'groupCapsules'
+                        ? t('dashboard.groupCapsulesSubtitle')
                       : activeTab === 'emoticons'
                         ? t('dashboard.moodsSubtitle')
                         : t('settings.subtitle')}
@@ -275,61 +287,10 @@ export const DashboardPage: React.FC = () => {
               </button>}
             </div>
 
-            {/* Segmented Tabs (Twitter "For you" / "Following" style) */}
-            {activeTab !== 'settings' && <div className="flex border-t border-[#E8DFD3]/60">
-              <button
-                type="button"
-                onClick={() => setActiveTab('wall')}
-                className={`flex-1 py-3 text-center text-xs sm:text-sm font-medium transition-colors relative cursor-pointer ${
-                  activeTab === 'wall'
-                    ? 'text-[#292747] font-semibold'
-                    : 'text-[#64617E] hover:bg-[#FAF6F0]'
-                }`}
-              >
-                <span>{t('nav.anonymousWall')}</span>
-                {activeTab === 'wall' && (
-                  <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('capsules')}
-                className={`flex-1 py-3 text-center text-xs sm:text-sm font-medium transition-colors relative cursor-pointer ${
-                  activeTab === 'capsules'
-                    ? 'text-[#292747] font-semibold'
-                    : 'text-[#64617E] hover:bg-[#FAF6F0]'
-                }`}
-              >
-                <span>
-                  {t('dashboard.myCapsules')} ({capsulesPagination?.total ?? capsuleItems.length})
-                </span>
-                {activeTab === 'capsules' && (
-                  <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
-                )}
-              </button>
-
-              {user?.is_admin && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('emoticons')}
-                  className={`flex-1 py-3 text-center text-xs sm:text-sm font-medium transition-colors relative cursor-pointer ${
-                    activeTab === 'emoticons'
-                      ? 'text-[#292747] font-semibold'
-                      : 'text-[#64617E] hover:bg-[#FAF6F0]'
-                  }`}
-                >
-                  <span>{t('nav.manageMoods')}</span>
-                  {activeTab === 'emoticons' && (
-                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-[#5E7A63] rounded-full" />
-                  )}
-                </button>
-              )}
-            </div>}
           </header>
 
           {/* Active Filter Bar (if searching or filtering mood) */}
-          {activeTab !== 'settings' && (searchQuery.trim() || selectedMoodFilter !== null) && (
+          {(activeTab === 'wall' || activeTab === 'personalCapsules' || activeTab === 'groupCapsules') && (searchQuery.trim() || selectedMoodFilter !== null) && (
             <div className="px-4 py-2 bg-[#FAF6F0] border-b border-[#E8DFD3] flex items-center justify-between text-xs text-[#64617E]">
               <div className="flex items-center gap-2 truncate">
                 <span className="font-medium text-[#292747]">{t('dashboard.activeFilter')}</span>
@@ -418,27 +379,31 @@ export const DashboardPage: React.FC = () => {
           )}
 
           {/* Tab 2: My Time Capsules */}
-          {activeTab === 'capsules' && (
+          {(activeTab === 'personalCapsules' || activeTab === 'groupCapsules') && (
             <div>
               {/* Action Banner for Capsules */}
               <div className="p-4 sm:p-5 border-b border-[#E8DFD3] bg-[#FAF6F0]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-serif text-base font-medium text-[#292747]">
-                    {t('dashboard.saveMemoriesTogether')}
+                    {activeTab === 'personalCapsules'
+                      ? t('dashboard.personalCapsulesTitle')
+                      : t('dashboard.groupCapsulesTitle')}
                   </h3>
                   <p className="text-xs text-[#64617E] mt-0.5">
-                    {t('dashboard.capsulesIntro')}
+                    {activeTab === 'personalCapsules'
+                      ? t('dashboard.personalCapsulesIntro')
+                      : t('dashboard.groupCapsulesIntro')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
+                  {activeTab === 'groupCapsules' && <button
                     type="button"
                     onClick={() => setIsJoinCapsuleOpen(true)}
                     className="px-3.5 py-2 rounded-xl border border-[#E8DFD3] bg-white hover:bg-[#FAF6F0] text-xs font-medium text-[#292747] flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                   >
                     <KeyRound className="w-3.5 h-3.5 text-[#7967AA]" />
                     <span>{t('dashboard.join')}</span>
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     onClick={() => setIsCreateCapsuleOpen(true)}
@@ -535,9 +500,11 @@ export const DashboardPage: React.FC = () => {
         isOpen={isCreateCapsuleOpen}
         onClose={() => setIsCreateCapsuleOpen(false)}
         defaultEmoticonId={emoticons[0]?.id ?? null}
-        onSuccess={() => {
-          fetchCapsules();
-          setActiveTab('capsules');
+        onSuccess={(capsuleType) => {
+          const targetTab =
+            capsuleType === 'personal' ? 'personalCapsules' : 'groupCapsules';
+          setActiveTab(targetTab);
+          if (activeTab === targetTab) void fetchCapsules(1, capsuleType);
         }}
       />
 
@@ -545,8 +512,10 @@ export const DashboardPage: React.FC = () => {
         isOpen={isJoinCapsuleOpen}
         onClose={() => setIsJoinCapsuleOpen(false)}
         onSuccess={() => {
-          fetchCapsules();
-          setActiveTab('capsules');
+          setActiveTab('groupCapsules');
+          if (activeTab === 'groupCapsules') {
+            void fetchCapsules(1, 'group');
+          }
         }}
       />
 
