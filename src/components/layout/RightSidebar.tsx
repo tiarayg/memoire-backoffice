@@ -127,7 +127,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-serif text-xs font-medium text-[#292747] truncate">
-                      {c.capsule.name}
+                      {c.capsule.is_unlocked
+                        ? c.capsule.name
+                        : t('capsule.secretCapsule')}
                     </span>
                     {isTimeReached && c.is_confirm_to_open ? (
                       <span className="text-[10px] text-[#292747] bg-[#DCD0E9]/60 px-2 py-0.5 rounded-full font-medium shrink-0">

@@ -475,7 +475,7 @@ export const DashboardPage: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div>
+                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-5">
                   {capsuleItems.map((item) => (
                     <CapsuleCard
                       key={item.capsule.id}
@@ -485,7 +485,7 @@ export const DashboardPage: React.FC = () => {
                   ))}
 
                   {capsulesPagination?.has_next && (
-                    <div className="p-4 text-center">
+                    <div className="col-span-full p-4 text-center">
                       <button
                         type="button"
                         onClick={() =>
@@ -555,7 +555,6 @@ export const DashboardPage: React.FC = () => {
         isOpen={selectedCapsuleId !== null}
         onClose={() => setSelectedCapsuleId(null)}
         onUpdate={() => fetchCapsules()}
-        emoticons={emoticons}
       />
     </div>
   );

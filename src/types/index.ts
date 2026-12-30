@@ -16,13 +16,15 @@ export interface CapsuleItem {
   capsule: {
     id: number;
     unique_id: string;
-    name: string;
+    name?: string;
     description?: string | null;
+    created_at?: string | null;
     date_open: string;
     is_open: boolean;
-    created_by: number;
+    is_unlocked: boolean;
+    created_by?: number;
   };
-  creator: {
+  creator?: {
     id: number;
     name: string;
     email: string;
@@ -55,14 +57,17 @@ export interface CapsuleDetailsResponse {
   capsule: {
     id: number;
     unique_id: string;
-    name: string;
+    name?: string;
     description?: string | null;
+    created_at?: string | null;
     date_open: string;
     is_open: boolean;
+    is_unlocked: boolean;
   };
   membership: {
     id: number;
     is_confirm_to_open: boolean;
+    is_creator: boolean;
   };
   contents: CapsuleContent[];
 }

@@ -40,8 +40,6 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   const [dateOpen, setDateOpen] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [loading, setLoading] = useState(false);
-  const [uploadingImages, setUploadingImages] = useState(false);
-  const [createdCapsuleId, setCreatedCapsuleId] = useState<number | null>(null);
   const [error, setError] = useLanguageMessage();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const previewsRef = useRef<string[]>([]);
@@ -166,46 +164,28 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     }
 
     setLoading(true);
-    let capsuleWasCreated = createdCapsuleId !== null;
 
     try {
-      let capsuleId = createdCapsuleId;
-      if (capsuleId === null) {
-        const response = await apiRequest<{ id: number }>('/capsules', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: name.trim(),
-            password,
-            description: description.trim() || undefined,
-            date_open: parsedDate.toISOString(),
-            capsule_user_secret_key: secretKey.trim(),
-          }),
-        });
-
-        capsuleId = response.data.id;
-        if (!capsuleId) throw new Error(t('create.failed'));
-        capsuleWasCreated = true;
-        setCreatedCapsuleId(capsuleId);
-        onSuccess();
-      }
+      const formData = new FormData();
+      formData.append('name', name.trim());
+      formData.append('password', password);
+      formData.append('description', description.trim());
+      formData.append('date_open', parsedDate.toISOString());
+      formData.append('capsule_user_secret_key', secretKey.trim());
 
       if (images.length > 0) {
-        setUploadingImages(true);
-        const formData = new FormData();
         formData.append('emoticon_id', String(defaultEmoticonId));
-        formData.append('title', name.trim());
-        formData.append('content', description.trim());
         images.forEach((image) => formData.append('images', image));
-
-        await apiRequest(`/capsules/${capsuleId}/contents`, {
-          method: 'POST',
-          body: formData,
-        });
       }
+
+      await apiRequest('/capsules', {
+        method: 'POST',
+        body: formData,
+      });
 
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       previewsRef.current = [];
-      setCreatedCapsuleId(null);
+      onSuccess();
       onClose();
       setName('');
       setPassword('');
@@ -217,15 +197,9 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       setSecretKey('');
       setShowPassword(false);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('create.failed');
-      setError(
-        capsuleWasCreated
-          ? `${t('create.imageUploadFailed')} ${message}`
-          : message
-      );
+      setError(err instanceof Error ? err.message : t('create.failed'));
     } finally {
       setLoading(false);
-      setUploadingImages(false);
     }
   };
 
@@ -445,9 +419,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   {loading
-                    ? uploadingImages
-                      ? t('create.uploadingImages')
-                      : t('create.sealing')
+                    ? t('create.sealing')
                     : t('create.submit')}
                 </button>
               </div>
