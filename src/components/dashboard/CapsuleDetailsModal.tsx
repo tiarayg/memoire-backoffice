@@ -61,6 +61,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const [confirmMessage, setConfirmMessage] = useLanguageMessage();
 
   const previewsRef = useRef<string[]>([]);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     previewsRef.current = imagePreviews;
@@ -467,19 +468,25 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
 
                   {/* Image Attachment */}
                   <div>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E8DFD3] bg-white text-xs text-[#64617E] hover:text-[#292747] cursor-pointer">
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={handleImageChange}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      disabled={submittingContent || images.length >= MAX_FILES}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E8DFD3] bg-white text-xs text-[#64617E] hover:text-[#292747] cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                    >
                       <ImageIcon className="w-3.5 h-3.5" />
                       <span>
                         {t('details.attachPhotos', { max: MAX_FILES, count: images.length })}
                       </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={handleImageChange}
-                      />
-                    </label>
+                    </button>
 
                     {imagePreviews.length > 0 && (
                       <div className="flex flex-wrap gap-2 mt-2">
@@ -495,6 +502,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                               onClick={() => removeImage(i)}
                               className="absolute -top-1.5 -right-1.5 bg-black/70 hover:bg-black text-white p-0.5 rounded-full transition-colors cursor-pointer"
                               title={t('details.removeAttachment')}
+                              aria-label={t('details.removeAttachment')}
                             >
                               <X className="w-3 h-3" />
                             </button>

@@ -534,6 +534,7 @@ export const DashboardPage: React.FC = () => {
       <CreateCapsuleModal
         isOpen={isCreateCapsuleOpen}
         onClose={() => setIsCreateCapsuleOpen(false)}
+        defaultEmoticonId={emoticons[0]?.id ?? null}
         onSuccess={() => {
           fetchCapsules();
           setActiveTab('capsules');
