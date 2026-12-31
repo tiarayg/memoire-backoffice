@@ -7,7 +7,7 @@ import {
   ArrowLeft,
   CheckCircle2,
 } from 'lucide-react';
-import { apiRequest } from '../../services/api';
+import { authService } from '../../services/authService';
 import { Alert } from '../../components/common/Alert';
 import { InputField } from '../../components/common/InputField';
 import { PasswordInput } from '../../components/common/PasswordInput';
@@ -39,10 +39,7 @@ export const ForgotPasswordPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await apiRequest('/auth/forgot-password/email', {
-        method: 'POST',
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
-      });
+      const res = await authService.sendForgotPasswordOtp(email);
       setInfoMessage(res.message || t('auth.otpSent'));
       setStep('otp');
     } catch (err: unknown) {
@@ -70,13 +67,7 @@ export const ForgotPasswordPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await apiRequest<{ reset_token: string }>(
-        '/auth/forgot-password/submit-otp',
-        {
-          method: 'POST',
-          body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim() }),
-        }
-      );
+      const res = await authService.verifyForgotPasswordOtp(email, otp);
       setResetToken(res.data.reset_token);
       setInfoMessage(t('auth.otpVerified'));
       setStep('reset');
@@ -108,13 +99,10 @@ export const ForgotPasswordPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await apiRequest('/auth/forgot-password/reset-password', {
-        method: 'POST',
-        body: JSON.stringify({
-          reset_token: resetToken,
-          new_password: newPassword,
-          confirm_password: confirmPassword,
-        }),
+      const res = await authService.resetPassword({
+        reset_token: resetToken,
+        new_password: newPassword,
+        confirm_password: confirmPassword,
       });
       setInfoMessage(res.message || t('auth.resetSuccess'));
       setStep('done');

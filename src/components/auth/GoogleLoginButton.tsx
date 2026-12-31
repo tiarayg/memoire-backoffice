@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiRequest } from '../../services/api';
+import { authService } from '../../services/authService';
 import { useAuth } from '../../context/AuthContext';
-import type { User } from '../../types';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 declare global {
@@ -70,13 +69,7 @@ export const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({
           }
           setLoading(true);
           try {
-            const res = await apiRequest<{ user: User; token: string }>(
-              '/auth/login-google',
-              {
-                method: 'POST',
-                body: JSON.stringify({ token: response.credential }),
-              }
-            );
+            const res = await authService.googleLogin(response.credential);
             login(res.data.token, res.data.user, true);
             navigate('/dashboard');
           } catch (err: unknown) {

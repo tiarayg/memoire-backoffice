@@ -9,7 +9,7 @@ import {
   Copy,
   MoreHorizontal,
 } from 'lucide-react';
-import { apiRequest } from '../../services/api';
+import { anonymousService } from '../../services/anonymousService';
 import { useAuth } from '../../context/AuthContext';
 import { ImageLightbox } from '../common/ImageLightbox';
 import type { AnonymousCapsule } from '../../types';
@@ -127,12 +127,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
     });
 
     try {
-      const res = await apiRequest<{ liked: boolean; likes_count: number }>('/anonymous-capsule/like', {
-        method: 'POST',
-        body: JSON.stringify({
-          anonymous_capsule_id: item.id,
-        }),
-      });
+      const res = await anonymousService.toggleLike(item.id);
 
       if (res.data?.liked !== undefined) {
         setLikeOverride({
@@ -194,9 +189,7 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
     setDeleteError(null);
 
     try {
-      await apiRequest(`/anonymous-capsule/${item.id}`, {
-        method: 'DELETE',
-      });
+      await anonymousService.delete(item.id);
       onDeleted?.(item.id);
     } catch (err: unknown) {
       setDeleteError(

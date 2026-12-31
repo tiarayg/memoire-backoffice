@@ -1,19 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  X,
   Lock,
   Key,
   Calendar,
   Sparkles,
   Feather,
   ArrowLeft,
-  Image as ImageIcon,
   UserRound,
   UsersRound,
 } from 'lucide-react';
-import { apiRequest } from '../../services/api';
+import { capsuleService, type CapsuleType } from '../../services/capsuleService';
 import { Alert } from '../common/Alert';
+import { Button } from '../common/Button';
+import { ImageUploadField } from '../common/ImageUploadField';
 import { InputField } from '../common/InputField';
+import { Modal } from '../common/Modal';
 import { PasswordInput } from '../common/PasswordInput';
 import { TextareaField } from '../common/TextareaField';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
@@ -28,7 +29,6 @@ interface CreateCapsuleModalProps {
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
-type CapsuleType = 'personal' | 'group';
 
 export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   isOpen,
@@ -50,7 +50,6 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   const [secretKey, setSecretKey] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useLanguageMessage();
-  const imageInputRef = useRef<HTMLInputElement>(null);
   const previewsRef = useRef<string[]>([]);
 
   useEffect(() => {
@@ -71,15 +70,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       setLoading(true);
       setError(null);
       try {
-        const { data } = await apiRequest<{
-          capsule: {
-            capsule_type: CapsuleType;
-            name: string;
-            description: string | null;
-            date_open: string | null;
-          };
-          contents: Array<{ images?: Array<{ id: number }> }>;
-        }>(`/capsules/drafts/${draftId}`);
+        const { data } = await capsuleService.getDraft(draftId);
         if (!active) return;
         setCapsuleType(data.capsule.capsule_type);
         setName(data.capsule.name || '');
@@ -161,12 +152,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     onClose();
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.currentTarget.files;
-    if (!fileList || fileList.length === 0) return;
-
-    const incoming = Array.from(fileList);
-    e.currentTarget.value = '';
+  const handleFilesSelected = (incoming: File[]) => {
     setError(null);
 
     const oversized = incoming.filter((file) => file.size > MAX_FILE_SIZE_BYTES);
@@ -244,13 +230,11 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     setLoading(true);
     try {
       const formData = buildFormData();
-      await apiRequest<{ id: number }>(
-        draftId ? `/capsules/drafts/${draftId}` : '/capsules/drafts',
-        {
-          method: draftId ? 'PATCH' : 'POST',
-          body: formData,
-        }
-      );
+      if (draftId) {
+        await capsuleService.updateDraft(draftId, formData);
+      } else {
+        await capsuleService.createDraft(formData);
+      }
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       previewsRef.current = [];
       onSuccess(capsuleType);
@@ -303,13 +287,11 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
 
     try {
       const formData = buildFormData();
-      await apiRequest(
-        draftId ? `/capsules/drafts/${draftId}/seal` : '/capsules',
-        {
-        method: 'POST',
-        body: formData,
-        }
-      );
+      if (draftId) {
+        await capsuleService.sealDraft(draftId, formData);
+      } else {
+        await capsuleService.create(formData);
+      }
 
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       previewsRef.current = [];
@@ -323,28 +305,15 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#292747]/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-3xl w-full max-w-6xl shadow-2xl overflow-hidden h-[92vh] max-h-[calc(100vh-2rem)] min-h-0 flex flex-col">
-        <div className="shrink-0 px-6 py-4 border-b border-[#E8DFD3] flex items-center justify-between bg-[#FAF6F0]">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">⏳</span>
-            <div>
-              <h2 className="font-serif text-lg font-medium text-[#292747]">
-                {t('create.title')}
-              </h2>
-              <p className="text-[11px] text-[#64617E]">
-                {t('create.subtitle')}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={closeModal}
-            className="p-1.5 rounded-full hover:bg-[#E8DFD3]/60 text-[#64617E] hover:text-[#292747] transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={closeModal}
+      icon="⏳"
+      title={t('create.title')}
+      subtitle={t('create.subtitle')}
+      maxWidthClassName="max-w-6xl"
+      panelClassName="h-[92vh] max-h-[calc(100vh-2rem)] min-h-0"
+    >
 
         {draftId && !capsuleType ? (
           <div className="min-h-0 flex-1 p-8 text-center text-sm text-[#64617E]">
@@ -449,60 +418,28 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 onChange={(e) => setDescription(e.target.value)}
               />
 
-              <div>
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={handleImageChange}
-                />
-                <button
-                  type="button"
-                  onClick={() => imageInputRef.current?.click()}
-                  disabled={
-                    loading || images.length + existingImageCount >= MAX_FILES
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E8DFD3] bg-white text-xs text-[#64617E] hover:text-[#292747] cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-                >
-                  <ImageIcon className="w-4 h-4 text-[#7967AA]" />
-                  {t('create.uploadImages', {
-                    count: images.length,
-                    max: MAX_FILES,
-                  })}
-                </button>
-                <p className="mt-1.5 text-[10px] leading-relaxed text-[#64617E]">
-                  {t('create.imageHint')}
-                </p>
-                {existingImageCount > 0 && (
-                  <p className="mt-2 text-[10px] text-[#64617E]">
-                    {t('create.existingImages', { count: existingImageCount })}
-                  </p>
-                )}
-                {imagePreviews.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {imagePreviews.map((src, index) => (
-                      <div key={src} className="relative">
-                        <img
-                          src={src}
-                          alt={t('image.preview', { number: index + 1 })}
-                          className="h-16 w-16 rounded-xl border border-[#E8DFD3] object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeImage(index)}
-                          title={t('details.removeAttachment')}
-                          aria-label={t('details.removeAttachment')}
-                          className="absolute -right-1.5 -top-1.5 rounded-full bg-black/70 p-1 text-white transition-colors hover:bg-black"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <ImageUploadField
+                buttonLabel={t('create.uploadImages', {
+                  count: images.length,
+                  max: MAX_FILES,
+                })}
+                hint={t('create.imageHint')}
+                existingLabel={
+                  existingImageCount > 0
+                    ? t('create.existingImages', { count: existingImageCount })
+                    : undefined
+                }
+                previews={imagePreviews}
+                onFilesSelected={handleFilesSelected}
+                onRemoveImage={removeImage}
+                removeLabel={t('details.removeAttachment')}
+                previewAlt={(index) =>
+                  t('image.preview', { number: index + 1 })
+                }
+                disabled={
+                  loading || images.length + existingImageCount >= MAX_FILES
+                }
+              />
 
               <div className={`grid grid-cols-1 gap-3.5 ${capsuleType === 'group' ? 'sm:grid-cols-2' : ''}`}>
                 <InputField
@@ -554,34 +491,27 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
               )}
 
               <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
                   onClick={() => void saveDraft()}
                   disabled={loading || !capsuleType}
-                  className="px-4 py-2.5 rounded-xl border border-[#DCD0E9] bg-white hover:bg-[#DCD0E9]/30 text-xs font-medium text-[#64617E] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {loading ? t('create.savingDraft') : t('create.saveDraft')}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="secondary"
                   onClick={closeModal}
                   disabled={loading}
-                  className="px-4 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] hover:bg-[#E8DFD3]/60 text-xs font-medium text-[#64617E] transition-colors cursor-pointer"
                 >
                   {t('common.cancel')}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={loading || !isFormValid}
-                  className="px-5 py-2.5 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-xs font-medium text-white flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-40 disabled:pointer-events-none cursor-pointer active:scale-98"
+                  icon={<Sparkles className="w-3.5 h-3.5" />}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {loading
-                    ? draftId
-                      ? t('create.sealing')
-                      : t('create.sealing')
-                    : t('create.submit')}
-                </button>
+                  {loading ? t('create.sealing') : t('create.submit')}
+                </Button>
               </div>
             </form>
 
@@ -661,7 +591,6 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
           </div>
         </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 };

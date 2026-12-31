@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   RotateCw,
   Plus,
@@ -6,9 +6,9 @@ import {
   UsersRound,
   UserRound,
 } from 'lucide-react';
-import { apiRequest } from '../../services/api';
-import { subscribeToAnonymousWallEvents } from '../../services/anonymousWallEvents';
 import { useAuth } from '../../context/AuthContext';
+import { useAnonymousWall } from '../../hooks/useAnonymousWall';
+import { useCapsules } from '../../hooks/useCapsules';
 import { Sidebar, type DashboardTab } from '../../components/layout/Sidebar';
 import { RightSidebar } from '../../components/layout/RightSidebar';
 import { ComposerCard } from '../../components/dashboard/ComposerCard';
@@ -20,13 +20,6 @@ import { CapsuleDetailsModal } from '../../components/dashboard/CapsuleDetailsMo
 import { AdminEmoticonsPanel } from '../../components/dashboard/AdminEmoticonsPanel';
 import { SettingsPanel } from '../../components/dashboard/SettingsPanel';
 import { useLanguage } from '../../i18n/LanguageContext';
-import type {
-  AnonymousCapsule,
-  CapsuleDraftItem,
-  CapsuleItem,
-  Emoticon,
-  Pagination,
-} from '../../types';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -42,29 +35,14 @@ export const DashboardPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedMoodFilter, setSelectedMoodFilter] = useState<number | null>(null);
-
-  // Data states
-  const [emoticons, setEmoticons] = useState<Emoticon[]>([]);
-  const [anonymousItems, setAnonymousItems] = useState<AnonymousCapsule[]>([]);
-  const [capsuleItems, setCapsuleItems] = useState<CapsuleItem[]>([]);
-  const [capsuleDraftItems, setCapsuleDraftItems] = useState<CapsuleDraftItem[]>([]);
-  const [wallLoading, setWallLoading] = useState(false);
-  const [capsulesLoading, setCapsulesLoading] = useState(false);
   const [adminEmoticonsLoading, setAdminEmoticonsLoading] = useState(false);
   const [emoticonsRefreshKey, setEmoticonsRefreshKey] = useState(0);
-  const [wallPagination, setWallPagination] = useState<Pagination | null>(null);
-  const [capsulesPagination, setCapsulesPagination] = useState<Pagination | null>(null);
-  const [wallVersion, setWallVersion] = useState(0);
-  const wallRequestId = useRef(0);
 
   // Modals state
   const [isCreateCapsuleOpen, setIsCreateCapsuleOpen] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState<number | null>(null);
   const [isJoinCapsuleOpen, setIsJoinCapsuleOpen] = useState(false);
   const [selectedCapsuleId, setSelectedCapsuleId] = useState<number | null>(null);
-  const visibleDrafts = capsuleDraftItems.filter(
-    (draft) => draft.capsule_type === selectedCapsuleType
-  );
 
   // Debounce search query for server-side anonymous wall filtering
   useEffect(() => {
@@ -74,225 +52,31 @@ export const DashboardPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // 1. Fetch Emoticons
-  const fetchEmoticons = useCallback(async () => {
-    try {
-      const res = await apiRequest<Emoticon[]>('/anonymous-capsule/list-emoticon');
-      setEmoticons(res.data || []);
-    } catch (err) {
-      console.error('Failed to load emoticons:', err);
-    }
-  }, []);
+  const {
+    emoticons,
+    anonymousItems,
+    wallLoading,
+    wallPagination,
+    wallVersion,
+    fetchEmoticons,
+    fetchAnonymousWall,
+    handleAnonymousPostSuccess,
+    handleAnonymousDeleteSuccess,
+  } = useAnonymousWall(debouncedSearch, selectedMoodFilter);
 
-  // 2. Fetch Anonymous Wall feed (latest-first, server-side search & mood filter)
-  const fetchAnonymousWall = useCallback(
-    async (
-      page = 1,
-      opts?: { search?: string; emoticonId?: number | null }
-    ) => {
-      await Promise.resolve();
+  const {
+    capsuleItems,
+    capsuleDraftItems,
+    capsulesLoading,
+    capsulesPagination,
+    fetchCapsules,
+    fetchCapsuleDrafts,
+    clearCapsuleList,
+  } = useCapsules(activeTab, debouncedSearch, selectedCapsuleType);
 
-      const activeSearch = opts?.search ?? debouncedSearch;
-      const activeMood =
-        opts?.emoticonId !== undefined ? opts.emoticonId : selectedMoodFilter;
-
-      const requestId = ++wallRequestId.current;
-      setWallLoading(true);
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          limit: '10',
-          sort: 'latest',
-        });
-        if (activeSearch) {
-          params.set('search', activeSearch);
-        }
-        if (activeMood !== null) {
-          params.set('emoticon_id', String(activeMood));
-        }
-
-        const res = await apiRequest<{
-          items: AnonymousCapsule[];
-          pagination: Pagination;
-        }>(`/anonymous-capsule?${params.toString()}`);
-
-        if (requestId !== wallRequestId.current) return;
-        if (res.data) {
-          const incoming = res.data.items || [];
-          if (page === 1) {
-            setAnonymousItems(incoming);
-            setWallVersion((v) => v + 1);
-          } else {
-            setAnonymousItems((prev) => {
-              const seen = new Set(prev.map((item) => item.id));
-              const uniqueNext = incoming.filter((item) => !seen.has(item.id));
-              return [...prev, ...uniqueNext];
-            });
-          }
-          setWallPagination(res.data.pagination || null);
-        }
-      } catch (err) {
-        if (requestId === wallRequestId.current) {
-          console.error('Failed to load anonymous capsules:', err);
-        }
-      } finally {
-        if (requestId === wallRequestId.current) setWallLoading(false);
-      }
-    },
-    [debouncedSearch, selectedMoodFilter]
+  const visibleDrafts = capsuleDraftItems.filter(
+    (draft) => draft.capsule_type === selectedCapsuleType
   );
-
-  // 3. Fetch Time Capsules (server-side search & pagination)
-  const fetchCapsules = useCallback(
-    async (
-      page = 1,
-      capsuleType: 'group' | 'personal' | null =
-        activeTab === 'capsules' ? selectedCapsuleType : null
-    ) => {
-      await Promise.resolve();
-      setCapsulesLoading(true);
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          limit: '10',
-        });
-        if (capsuleType) params.set('capsule_type', capsuleType);
-        if (debouncedSearch) {
-          params.set('search', debouncedSearch);
-        }
-
-        const res = await apiRequest<{
-          items: CapsuleItem[];
-          pagination: Pagination;
-        }>(`/capsules?${params.toString()}`);
-
-        if (res.data) {
-          const incoming = res.data.items || [];
-          if (page === 1) {
-            setCapsuleItems(incoming);
-          } else {
-            setCapsuleItems((prev) => {
-              const seen = new Set(prev.map((c) => c.capsule.id));
-              return [...prev, ...incoming.filter((c) => !seen.has(c.capsule.id))];
-            });
-          }
-          setCapsulesPagination(res.data.pagination || null);
-        }
-      } catch (err) {
-        console.error('Failed to load capsules:', err);
-      } finally {
-        setCapsulesLoading(false);
-      }
-    },
-    [activeTab, debouncedSearch, selectedCapsuleType]
-  );
-
-  const fetchCapsuleDrafts = useCallback(async () => {
-    try {
-      const res = await apiRequest<CapsuleDraftItem[]>('/capsules/drafts');
-      setCapsuleDraftItems(res.data || []);
-    } catch (err) {
-      console.error('Failed to load capsule drafts:', err);
-    }
-  }, []);
-
-  // Initial load for emoticons
-  useEffect(() => {
-    void Promise.resolve().then(() => {
-      void fetchEmoticons();
-    });
-  }, [fetchEmoticons]);
-
-  // Reload anonymous wall & capsules whenever search / mood filter changes
-  useEffect(() => {
-    void Promise.resolve().then(() => {
-      void fetchAnonymousWall(1);
-    });
-  }, [fetchAnonymousWall]);
-
-  useEffect(
-    () =>
-      subscribeToAnonymousWallEvents((event) => {
-        if (event.type === 'post_created') {
-          const query = debouncedSearch.toLowerCase();
-          const matchesSearch =
-            !query ||
-            (event.item.title || '').toLowerCase().includes(query) ||
-            event.item.content.toLowerCase().includes(query);
-          const matchesMood =
-            selectedMoodFilter === null ||
-            event.item.emoticons_id === selectedMoodFilter;
-          if (!matchesSearch || !matchesMood) return;
-
-          wallRequestId.current += 1;
-          setWallLoading(false);
-          setWallPagination((prev) =>
-            prev ? { ...prev, has_next: true } : prev
-          );
-          setAnonymousItems((prev) => {
-            const existingIndex = prev.findIndex(
-              (item) => item.id === event.item.id
-            );
-            if (existingIndex >= 0) {
-              return prev.map((item) =>
-                item.id === event.item.id ? { ...item, ...event.item } : item
-              );
-            }
-            return [event.item, ...prev];
-          });
-          return;
-        }
-
-        wallRequestId.current += 1;
-        setWallLoading(false);
-        if (event.type === 'post_deleted') {
-          setAnonymousItems((prev) =>
-            prev.filter((item) => item.id !== event.id)
-          );
-          return;
-        }
-
-        setAnonymousItems((prev) =>
-          prev.map((item) =>
-            item.id === event.id
-              ? {
-                  ...item,
-                  likes_count: event.likes_count,
-                  ...(event.is_liked !== undefined
-                    ? { is_liked: event.is_liked }
-                    : {}),
-                }
-              : item
-          )
-        );
-      }, () => void fetchAnonymousWall(1)),
-    [debouncedSearch, fetchAnonymousWall, selectedMoodFilter]
-  );
-
-  useEffect(() => {
-    void Promise.resolve().then(() => {
-      if (activeTab === 'wall' || activeTab === 'capsules') {
-        void fetchCapsules(1);
-        if (activeTab === 'capsules') void fetchCapsuleDrafts();
-      }
-    });
-  }, [activeTab, fetchCapsules, fetchCapsuleDrafts]);
-
-  useEffect(() => {
-    if (activeTab !== 'capsules') return;
-    const nextOpeningTime = capsuleItems.reduce<number | null>((next, item) => {
-      const openingTime = new Date(item.capsule.date_open).getTime();
-      if (item.capsule.is_unlocked || openingTime <= Date.now()) return next;
-      return next === null ? openingTime : Math.min(next, openingTime);
-    }, null);
-    if (nextOpeningTime === null) return;
-
-    const timeoutId = window.setTimeout(
-      () => void fetchCapsules(1, selectedCapsuleType),
-      Math.max(0, nextOpeningTime - Date.now() + 250)
-    );
-    return () => window.clearTimeout(timeoutId);
-  }, [activeTab, capsuleItems, fetchCapsules, selectedCapsuleType]);
 
   // Refresh handler
   const handleRefresh = () => {
@@ -309,38 +93,12 @@ export const DashboardPage: React.FC = () => {
   const handleCapsuleTypeChange = (capsuleType: 'group' | 'personal') => {
     if (capsuleType === selectedCapsuleType) return;
     setSelectedCapsuleType(capsuleType);
-    setCapsuleItems([]);
-    setCapsulesPagination(null);
+    clearCapsuleList();
   };
 
   const openCreateCapsule = () => {
     setEditingDraftId(null);
     setIsCreateCapsuleOpen(true);
-  };
-
-  const handleAnonymousPostSuccess = (created?: AnonymousCapsule) => {
-    if (!created) {
-      void fetchAnonymousWall(1);
-      return;
-    }
-
-    const q = debouncedSearch.toLowerCase();
-    const matchesSearch =
-      !q ||
-      (created.title || '').toLowerCase().includes(q) ||
-      created.content.toLowerCase().includes(q);
-    const matchesMood =
-      selectedMoodFilter === null || created.emoticons_id === selectedMoodFilter;
-
-    if (matchesSearch && matchesMood) {
-      setAnonymousItems((prev) => [
-        created,
-        ...prev.filter((item) => item.id !== created.id),
-      ]);
-      setWallPagination((prev) =>
-        prev ? { ...prev, total: prev.total + 1 } : prev
-      );
-    }
   };
 
   return (
@@ -503,11 +261,7 @@ export const DashboardPage: React.FC = () => {
                     <AnonymousCard
                       key={`${item.id}-${wallVersion}`}
                       item={item}
-                      onDeleted={(deletedId) =>
-                        setAnonymousItems((prev) =>
-                          prev.filter((entry) => entry.id !== deletedId)
-                        )
-                      }
+                      onDeleted={handleAnonymousDeleteSuccess}
                     />
                   ))}
 

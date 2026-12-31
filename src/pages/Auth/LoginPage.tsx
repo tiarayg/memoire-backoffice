@@ -2,12 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { apiRequest } from '../../services/api';
+import { authService } from '../../services/authService';
 import { GoogleLoginButton } from '../../components/auth/GoogleLoginButton';
 import { Alert } from '../../components/common/Alert';
 import { InputField } from '../../components/common/InputField';
 import { PasswordInput } from '../../components/common/PasswordInput';
-import type { User } from '../../types';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 export const LoginPage: React.FC = () => {
@@ -27,13 +26,7 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await apiRequest<{ user: User; token: string }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          password,
-        }),
-      });
+      const res = await authService.login(email, password);
 
       login(res.data.token, res.data.user, rememberMe);
       navigate('/dashboard');

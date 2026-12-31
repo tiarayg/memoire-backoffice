@@ -2,12 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { User, Mail, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { apiRequest } from '../../services/api';
+import { authService } from '../../services/authService';
 import { GoogleLoginButton } from '../../components/auth/GoogleLoginButton';
 import { Alert } from '../../components/common/Alert';
 import { InputField } from '../../components/common/InputField';
 import { PasswordInput } from '../../components/common/PasswordInput';
-import type { User as UserType } from '../../types';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 export const RegisterPage: React.FC = () => {
@@ -47,15 +46,7 @@ export const RegisterPage: React.FC = () => {
     setLoading(true);
 
     try {
-      // Sesuai dokumentasi auth.md (POST /auth/register)
-      const res = await apiRequest<{ user: UserType; token: string }>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-          password,
-        }),
-      });
+      const res = await authService.register(name, email, password);
 
       login(res.data.token, res.data.user);
       navigate('/dashboard');

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Feather } from 'lucide-react';
-import { apiRequest } from '../../services/api';
+import { anonymousService } from '../../services/anonymousService';
 import { subscribeToAnonymousWallEvents } from '../../services/anonymousWallEvents';
 import { useAuth } from '../../context/AuthContext';
 import { AnonymousCard } from '../../components/dashboard/AnonymousCard';
@@ -25,9 +25,7 @@ export const AnonymousDetailPage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await apiRequest<AnonymousCapsule>(
-          `/anonymous-capsule/${id}`
-        );
+        const res = await anonymousService.getById(id);
         if (active) {
           setItem(res.data || null);
         }

@@ -11,7 +11,7 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react';
-import { apiRequest } from '../../services/api';
+import { capsuleService } from '../../services/capsuleService';
 import { ImageLightbox, type LightboxImageItem } from '../common/ImageLightbox';
 import type { CapsuleDetailsResponse } from '../../types';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
@@ -53,9 +53,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     setData(null);
     setError(null);
     try {
-      const res = await apiRequest<CapsuleDetailsResponse>(
-        `/capsules/${capsuleId}/contents`
-      );
+      const res = await capsuleService.getContents(capsuleId);
       if (requestId === fetchRequestIdRef.current) {
         setData(res.data);
       }
@@ -113,12 +111,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     setActionPending(true);
 
     try {
-      await apiRequest(
-        isCapsuleCreator
-          ? `/capsules/${capsuleId}`
-          : `/capsules/${capsuleId}/membership`,
-        { method: 'DELETE' }
-      );
+      await (isCapsuleCreator
+        ? capsuleService.delete(capsuleId)
+        : capsuleService.leave(capsuleId));
       onUpdate();
       onClose();
     } catch (err: unknown) {

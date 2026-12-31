@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Image as ImageIcon, Smile, X, Send } from 'lucide-react';
-import { apiRequest } from '../../services/api';
+import { anonymousService } from '../../services/anonymousService';
+import { Alert } from '../common/Alert';
 import { useAuth } from '../../context/AuthContext';
 import type { AnonymousCapsule, Emoticon } from '../../types';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
@@ -117,10 +118,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
       formData.append('content', content.trim());
       images.forEach((img) => formData.append('images', img));
 
-      const res = await apiRequest<AnonymousCapsule>('/anonymous-capsule', {
-        method: 'POST',
-        body: formData,
-      });
+      const res = await anonymousService.create(formData);
 
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       setContent('');
@@ -145,11 +143,7 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
   return (
     <div className="p-4 sm:p-5 border-b border-[#E8DFD3] bg-[#FDFBF7]">
-      {error && (
-        <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
-          {error}
-        </div>
-      )}
+      {error && <Alert className="mb-3">{error}</Alert>}
 
       <form onSubmit={handleSubmit} className="flex gap-3">
         {/* Avatar */}
