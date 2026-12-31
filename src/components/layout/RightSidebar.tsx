@@ -119,6 +119,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
           <div className="space-y-2.5">
             {upcomingCapsules.map((c) => {
               const isTimeReached = new Date() >= new Date(c.capsule.date_open);
+              const canShowDetails =
+                c.capsule.is_unlocked &&
+                (c.capsule.capsule_type === 'personal' || c.capsule.is_open);
               return (
                 <div
                   key={c.capsule.id}
@@ -126,11 +129,17 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                   className="p-3 rounded-2xl bg-white border border-[#E8DFD3] hover:border-[#7967AA] transition-colors cursor-pointer space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-serif text-xs font-medium text-[#292747] truncate">
-                      {c.capsule.is_unlocked
-                        ? c.capsule.name
-                        : t('capsule.secretCapsule')}
-                    </span>
+                    {canShowDetails ? (
+                      <span className="min-w-0 truncate font-serif text-xs font-medium text-[#292747]">
+                        {c.capsule.name}
+                      </span>
+                    ) : (
+                      <img
+                        src="/images/memory-jar.png"
+                        alt={t('capsule.sealed')}
+                        className="h-9 w-auto shrink-0 object-contain"
+                      />
+                    )}
                     {isTimeReached && c.is_confirm_to_open ? (
                       <span className="text-[10px] text-[#292747] bg-[#DCD0E9]/60 px-2 py-0.5 rounded-full font-medium shrink-0">
                         {t('right.waitingMembers')}

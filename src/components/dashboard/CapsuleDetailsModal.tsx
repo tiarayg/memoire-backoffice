@@ -48,7 +48,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   const [actionPending, setActionPending] = useState(false);
 
   const fetchRequestIdRef = useRef(0);
-  const unlockRefreshIdRef = useRef<number | null>(null);
+  const unlockRefreshAtRef = useRef(0);
 
   const fetchDetails = useCallback(async () => {
     if (!capsuleId) return;
@@ -84,7 +84,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
         setSecretKey('');
         setLightboxState(null);
         setActionConfirmOpen(false);
-        unlockRefreshIdRef.current = null;
+        unlockRefreshAtRef.current = 0;
         void fetchDetails();
       });
     }
@@ -100,9 +100,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   useEffect(() => {
     if (!isOpen || !data || data.capsule.is_unlocked) return;
     if (now < new Date(data.capsule.date_open).getTime()) return;
-    if (unlockRefreshIdRef.current === data.capsule.id) return;
+    if (now - unlockRefreshAtRef.current < 10_000) return;
 
-    unlockRefreshIdRef.current = data.capsule.id;
+    unlockRefreshAtRef.current = now;
     void fetchDetails();
   }, [isOpen, data, now, fetchDetails]);
 
@@ -162,12 +162,11 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     }
   };
 
-  const canShowContents = Boolean(data?.capsule.is_unlocked);
-  const isCapsuleOpen = Boolean(
-    data &&
-      (data.capsule.is_open ||
-        (data.capsule.capsule_type === 'personal' && canShowContents))
+  const canShowContents = Boolean(
+    data?.capsule.is_unlocked &&
+      (data.capsule.capsule_type === 'personal' || data.capsule.is_open)
   );
+  const isCapsuleOpen = canShowContents;
   const isReadyToOpen = Boolean(
     data?.capsule.capsule_type === 'group' &&
       !isCapsuleOpen &&
@@ -192,21 +191,25 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#E8DFD3] flex items-center justify-between bg-[#FAF6F0]">
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="text-xl">
-                {data?.capsule?.is_unlocked ? '✨' : '⏳'}
-              </span>
-              <h2 className="min-w-0 break-words [overflow-wrap:anywhere] font-serif text-xl font-medium text-[#292747]">
-                {data?.capsule?.is_unlocked
-                  ? data.capsule.name || t('details.title')
-                  : t('capsule.secretCapsule')}
-              </h2>
-            </div>
-            {data?.capsule?.is_unlocked &&
-              data.capsule.capsule_type === 'group' &&
-              data.capsule.unique_id && (
+            {canShowContents ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-xl">✨</span>
+                <h2 className="min-w-0 break-words [overflow-wrap:anywhere] font-serif text-xl font-medium text-[#292747]">
+                  {data?.capsule.name || t('details.title')}
+                </h2>
+              </div>
+            ) : (
+              <img
+                src="/images/memory-jar.png"
+                alt={t('capsule.sealed')}
+                className="h-12 w-auto object-contain"
+              />
+            )}
+            {canShowContents &&
+              data?.capsule.capsule_type === 'group' &&
+              data?.capsule.unique_id && (
               <span className="max-w-full break-all font-mono text-xs text-[#7967AA] bg-[#DCD0E9]/30 px-2 py-0.5 rounded-md mt-1 inline-block">
-                {data.capsule.unique_id}
+                {data?.capsule.unique_id}
               </span>
             )}
           </div>

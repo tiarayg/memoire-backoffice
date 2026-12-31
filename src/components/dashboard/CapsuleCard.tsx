@@ -30,7 +30,8 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
 
   const isTimeReached = new Date() >= new Date(capsule.date_open);
   const isPersonal = capsule.capsule_type === 'personal';
-  const canShowDetails = capsule.is_unlocked;
+  const canShowDetails =
+    capsule.is_unlocked && (isPersonal || capsule.is_open);
   const isActuallyOpen = capsule.is_open && canShowDetails;
 
   const copyCode = (e: React.MouseEvent) => {
@@ -124,16 +125,26 @@ export const CapsuleCard: React.FC<CapsuleCardProps> = ({
         </span>
       </div>
 
-      <div className="min-w-0 flex-1">
-        <h3 className="break-words font-serif text-lg font-medium leading-snug text-[#292747] transition-colors group-hover:text-[#7967AA] [overflow-wrap:anywhere]">
-          {canShowDetails ? capsule.name : t('capsule.secretCapsule')}
-        </h3>
-        {canShowDetails && capsule.description && (
-          <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-[#4E4B66] [overflow-wrap:anywhere] sm:text-sm">
-            {capsule.description}
-          </p>
-        )}
-      </div>
+      {canShowDetails ? (
+        <div className="min-w-0 flex-1">
+          <h3 className="break-words font-serif text-lg font-medium leading-snug text-[#292747] transition-colors group-hover:text-[#7967AA] [overflow-wrap:anywhere]">
+            {capsule.name}
+          </h3>
+          {capsule.description && (
+            <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-[#4E4B66] [overflow-wrap:anywhere] sm:text-sm">
+              {capsule.description}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="flex min-h-[76px] flex-1 items-center justify-center">
+          <img
+            src="/images/memory-jar.png"
+            alt={t('capsule.sealed')}
+            className="h-[72px] w-auto object-contain transition-transform group-hover:scale-105"
+          />
+        </div>
+      )}
 
       <div className="space-y-2.5 border-t border-[#E8DFD3]/80 pt-3 text-[11px] text-[#64617E]">
         <div className="flex min-w-0 items-center gap-2">
