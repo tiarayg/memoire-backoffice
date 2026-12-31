@@ -41,8 +41,12 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
 }) => {
   const { user } = useAuth();
   const { language, t } = useLanguage();
-  const [likesCount, setLikesCount] = useState(item.likes_count || 0);
-  const [isLiked, setIsLiked] = useState(Boolean(item.is_liked));
+  const [likeOverride, setLikeOverride] = useState<{
+    baseCount: number;
+    baseLiked: boolean;
+    likesCount: number;
+    isLiked: boolean;
+  } | null>(null);
   const [likeLoading, setLikeLoading] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -55,9 +59,19 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
   const shareMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
-  const canDelete = Boolean(
-    user && (item.user_id === user.id || user.is_admin)
-  );
+  const canDelete = Boolean(user && item.can_delete);
+  const itemLikesCount = item.likes_count || 0;
+  const itemIsLiked = Boolean(item.is_liked);
+  const likeOverrideApplies =
+    likeOverride?.baseLiked === itemIsLiked;
+  const countOverrideApplies =
+    likeOverrideApplies && likeOverride?.baseCount === itemLikesCount;
+  const likesCount = countOverrideApplies
+    ? likeOverride.likesCount
+    : itemLikesCount;
+  const isLiked = likeOverrideApplies
+    ? likeOverride.isLiked
+    : itemIsLiked;
 
   const shareUrl = `${window.location.origin}/anonymous/${item.id}`;
   const shareExcerpt =
@@ -101,25 +115,35 @@ export const AnonymousCard: React.FC<AnonymousCardProps> = ({
     // Optimistic UI
     const prevLiked = isLiked;
     const prevCount = likesCount;
-    setIsLiked(!prevLiked);
-    setLikesCount(prevLiked ? Math.max(0, prevCount - 1) : prevCount + 1);
+    const optimisticLike = !prevLiked;
+    const optimisticCount = prevLiked
+      ? Math.max(0, prevCount - 1)
+      : prevCount + 1;
+    setLikeOverride({
+      baseCount: itemLikesCount,
+      baseLiked: itemIsLiked,
+      likesCount: optimisticCount,
+      isLiked: optimisticLike,
+    });
 
     try {
-      const res = await apiRequest<{ liked: boolean }>('/anonymous-capsule/like', {
+      const res = await apiRequest<{ liked: boolean; likes_count: number }>('/anonymous-capsule/like', {
         method: 'POST',
         body: JSON.stringify({
-          user_id: user.id,
           anonymous_capsule_id: item.id,
         }),
       });
 
       if (res.data?.liked !== undefined) {
-        setIsLiked(res.data.liked);
+        setLikeOverride({
+          baseCount: itemLikesCount,
+          baseLiked: itemIsLiked,
+          likesCount: res.data.likes_count ?? optimisticCount,
+          isLiked: res.data.liked,
+        });
       }
     } catch {
-      // Revert if error
-      setIsLiked(prevLiked);
-      setLikesCount(prevCount);
+      setLikeOverride(null);
     } finally {
       setLikeLoading(false);
     }

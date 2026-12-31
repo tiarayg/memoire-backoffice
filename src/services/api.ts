@@ -1,6 +1,6 @@
 import { localizeApiMessage } from '../i18n/apiMessages';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export const UNAUTHORIZED_EVENT = 'memoire:unauthorized';
 const TOKEN_KEY = 'memoire_token';

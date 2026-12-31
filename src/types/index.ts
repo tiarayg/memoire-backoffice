@@ -87,7 +87,6 @@ export interface AnonymousCapsuleImage {
 
 export interface AnonymousCapsule {
   id: number;
-  user_id: number;
   emoticons_id: number;
   title?: string;
   content: string;
@@ -95,6 +94,7 @@ export interface AnonymousCapsule {
   images?: AnonymousCapsuleImage[];
   likes_count: number;
   is_liked?: boolean;
+  can_delete?: boolean;
   created_at?: string;
 }
 

@@ -41,7 +41,6 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [description, setDescription] = useState('');
-  const [signature, setSignature] = useState('');
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [existingImageCount, setExistingImageCount] = useState(0);
@@ -150,7 +149,6 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     setName('');
     setPassword('');
     setDescription('');
-    setSignature('');
     setImages([]);
     setImagePreviews([]);
     setExistingImageCount(0);
@@ -518,20 +516,6 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 )}
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#292747] mb-1">
-                  {t('create.signature')}
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  placeholder={t('create.signaturePlaceholder')}
-                  value={signature}
-                  onChange={(e) => setSignature(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
-                />
-              </div>
-
               <div className={`grid grid-cols-1 gap-3.5 ${capsuleType === 'group' ? 'sm:grid-cols-2' : ''}`}>
                 <div>
                   <label className="block text-xs font-medium text-[#292747] mb-1">
@@ -708,13 +692,8 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                       )}
                     </div>
 
-                    <div className="mt-7 flex items-end justify-between gap-3 border-t border-[#E8DFD3] pt-4">
-                      <div>
-                        <p className={`font-serif text-sm ${signature.trim() ? 'font-medium text-[#292747]' : 'italic text-[#969080]'}`}>
-                          {signature.trim() || t('create.signaturePreviewPlaceholder')}
-                        </p>
-                      </div>
-                      <Feather className="mb-1 h-5 w-5 rotate-12 text-[#7967AA]/70" />
+                    <div className="mt-7 flex items-center justify-end border-t border-[#E8DFD3] pt-4">
+                      <Feather className="h-5 w-5 rotate-12 text-[#7967AA]/70" />
                     </div>
                   </div>
                 </article>

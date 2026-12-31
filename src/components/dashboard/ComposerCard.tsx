@@ -113,7 +113,6 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
 
     try {
       const formData = new FormData();
-      formData.append('user_id', String(user.id));
       formData.append('emoticon_id', String(activeEmoticonId));
       formData.append('content', content.trim());
       images.forEach((img) => formData.append('images', img));

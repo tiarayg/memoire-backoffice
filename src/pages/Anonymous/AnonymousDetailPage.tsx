@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Feather } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { subscribeToAnonymousWallEvents } from '../../services/anonymousWallEvents';
 import { useAuth } from '../../context/AuthContext';
 import { AnonymousCard } from '../../components/dashboard/AnonymousCard';
 import type { AnonymousCapsule } from '../../types';
@@ -50,6 +51,29 @@ export const AnonymousDetailPage: React.FC = () => {
       active = false;
     };
   }, [id, t]);
+
+  useEffect(() => {
+    if (!id || !isAuthenticated) return;
+    const capsuleId = Number(id);
+    return subscribeToAnonymousWallEvents((event) => {
+      if (event.type === 'post_deleted' && event.id === capsuleId) {
+        setItem(null);
+        setError(t('anonymous.unavailable'));
+      } else if (event.type === 'like_changed' && event.id === capsuleId) {
+        setItem((current) =>
+          current
+            ? {
+                ...current,
+                likes_count: event.likes_count,
+                ...(event.is_liked !== undefined
+                  ? { is_liked: event.is_liked }
+                  : {}),
+              }
+            : current
+        );
+      }
+    });
+  }, [id, isAuthenticated, t]);
 
   return (
     <div className="min-h-screen bg-[#F6F0E7] text-[#292747] flex flex-col items-center py-8 px-4">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   RotateCw,
   Plus,
@@ -7,6 +7,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { subscribeToAnonymousWallEvents } from '../../services/anonymousWallEvents';
 import { useAuth } from '../../context/AuthContext';
 import { Sidebar, type DashboardTab } from '../../components/layout/Sidebar';
 import { RightSidebar } from '../../components/layout/RightSidebar';
@@ -54,6 +55,7 @@ export const DashboardPage: React.FC = () => {
   const [wallPagination, setWallPagination] = useState<Pagination | null>(null);
   const [capsulesPagination, setCapsulesPagination] = useState<Pagination | null>(null);
   const [wallVersion, setWallVersion] = useState(0);
+  const wallRequestId = useRef(0);
 
   // Modals state
   const [isCreateCapsuleOpen, setIsCreateCapsuleOpen] = useState(false);
@@ -94,6 +96,7 @@ export const DashboardPage: React.FC = () => {
       const activeMood =
         opts?.emoticonId !== undefined ? opts.emoticonId : selectedMoodFilter;
 
+      const requestId = ++wallRequestId.current;
       setWallLoading(true);
       try {
         const params = new URLSearchParams({
@@ -113,6 +116,7 @@ export const DashboardPage: React.FC = () => {
           pagination: Pagination;
         }>(`/anonymous-capsule?${params.toString()}`);
 
+        if (requestId !== wallRequestId.current) return;
         if (res.data) {
           const incoming = res.data.items || [];
           if (page === 1) {
@@ -128,9 +132,11 @@ export const DashboardPage: React.FC = () => {
           setWallPagination(res.data.pagination || null);
         }
       } catch (err) {
-        console.error('Failed to load anonymous capsules:', err);
+        if (requestId === wallRequestId.current) {
+          console.error('Failed to load anonymous capsules:', err);
+        }
       } finally {
-        setWallLoading(false);
+        if (requestId === wallRequestId.current) setWallLoading(false);
       }
     },
     [debouncedSearch, selectedMoodFilter]
@@ -203,6 +209,65 @@ export const DashboardPage: React.FC = () => {
       void fetchAnonymousWall(1);
     });
   }, [fetchAnonymousWall]);
+
+  useEffect(
+    () =>
+      subscribeToAnonymousWallEvents((event) => {
+        if (event.type === 'post_created') {
+          const query = debouncedSearch.toLowerCase();
+          const matchesSearch =
+            !query ||
+            (event.item.title || '').toLowerCase().includes(query) ||
+            event.item.content.toLowerCase().includes(query);
+          const matchesMood =
+            selectedMoodFilter === null ||
+            event.item.emoticons_id === selectedMoodFilter;
+          if (!matchesSearch || !matchesMood) return;
+
+          wallRequestId.current += 1;
+          setWallLoading(false);
+          setWallPagination((prev) =>
+            prev ? { ...prev, has_next: true } : prev
+          );
+          setAnonymousItems((prev) => {
+            const existingIndex = prev.findIndex(
+              (item) => item.id === event.item.id
+            );
+            if (existingIndex >= 0) {
+              return prev.map((item) =>
+                item.id === event.item.id ? { ...item, ...event.item } : item
+              );
+            }
+            return [event.item, ...prev];
+          });
+          return;
+        }
+
+        wallRequestId.current += 1;
+        setWallLoading(false);
+        if (event.type === 'post_deleted') {
+          setAnonymousItems((prev) =>
+            prev.filter((item) => item.id !== event.id)
+          );
+          return;
+        }
+
+        setAnonymousItems((prev) =>
+          prev.map((item) =>
+            item.id === event.id
+              ? {
+                  ...item,
+                  likes_count: event.likes_count,
+                  ...(event.is_liked !== undefined
+                    ? { is_liked: event.is_liked }
+                    : {}),
+                }
+              : item
+          )
+        );
+      }, () => void fetchAnonymousWall(1)),
+    [debouncedSearch, fetchAnonymousWall, selectedMoodFilter]
+  );
 
   useEffect(() => {
     void Promise.resolve().then(() => {
