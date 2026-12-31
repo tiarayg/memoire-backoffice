@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { User, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { User, Mail, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../services/api';
 import { GoogleLoginButton } from '../../components/auth/GoogleLoginButton';
+import { Alert } from '../../components/common/Alert';
+import { InputField } from '../../components/common/InputField';
+import { PasswordInput } from '../../components/common/PasswordInput';
 import type { User as UserType } from '../../types';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -99,80 +102,49 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             {/* Error Message */}
-            {error && (
-              <div className="mb-3.5 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
-                {error}
-              </div>
-            )}
+            {error && <Alert className="mb-3.5">{error}</Alert>}
 
             {/* Form Register */}
             <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={t('auth.fullName')}
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                </div>
-              </div>
+              <InputField
+                type="text"
+                required
+                icon={<User className="w-4 h-4" />}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t('auth.fullName')}
+              />
 
               {/* 2. Email Address Input */}
-              <div>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={t('auth.email')}
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                </div>
-              </div>
+              <InputField
+                type="email"
+                required
+                icon={<Mail className="w-4 h-4" />}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={t('auth.email')}
+              />
 
               {/* 3. Password Input */}
-              <div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={t('auth.passwordMin')}
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64617E] hover:text-[#292747] cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
+              <PasswordInput
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={t('auth.passwordMin')}
+                visible={showPassword}
+                onToggleVisible={() => setShowPassword((prev) => !prev)}
+              />
 
               {/* 4. Confirm Password Input */}
-              <div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder={t('auth.confirmPassword')}
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                </div>
-              </div>
+              <PasswordInput
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder={t('auth.confirmPassword')}
+                visible={showPassword}
+                hideToggle
+              />
 
               {/* Persetujuan Ketentuan & Privasi */}
               <div className="flex items-start gap-2 text-[11px] text-[#64617E] pt-0.5">

@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { X, KeyRound, Lock, Key, CheckCircle } from 'lucide-react';
+import { X, KeyRound, CheckCircle } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { Alert } from '../common/Alert';
+import { InputField } from '../common/InputField';
+import { PasswordInput } from '../common/PasswordInput';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 interface JoinCapsuleModalProps {
@@ -93,58 +96,38 @@ export const JoinCapsuleModal: React.FC<JoinCapsuleModalProps> = ({
 
         {/* Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
-              {error}
-            </div>
-          )}
+          {error && <Alert className="p-3">{error}</Alert>}
 
-          <div>
-            <label className="block text-xs font-medium text-[#292747] mb-1">
-              {t('join.id')} <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                required
-                placeholder={t('join.idPlaceholder')}
-                value={uniqueId}
-                onChange={(e) => setUniqueId(e.target.value.toUpperCase())}
-                className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] font-mono placeholder:font-sans placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
-              />
-            </div>
-          </div>
+          <InputField
+            label={t('join.id')}
+            required
+            type="text"
+            icon={<KeyRound className="w-4 h-4" />}
+            placeholder={t('join.idPlaceholder')}
+            value={uniqueId}
+            onChange={(e) => setUniqueId(e.target.value.toUpperCase())}
+            className="font-mono placeholder:font-sans"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-[#292747] mb-1">
-              {t('create.password')} <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="password"
-                required
-                placeholder={t('join.passwordPlaceholder')}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
-              />
-            </div>
-          </div>
+          <PasswordInput
+            label={t('create.password')}
+            required
+            placeholder={t('join.passwordPlaceholder')}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            showLabel={t('create.showPassword')}
+            hideLabel={t('create.hidePassword')}
+          />
 
           <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/20 border border-[#DCD0E9]">
-            <label className="block text-xs font-medium text-[#292747] mb-1 flex items-center gap-1.5">
-              <Key className="w-3.5 h-3.5 text-[#7967AA]" />
-              {t('join.secretKey')} <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
+            <InputField
+              label={t('join.secretKey')}
               required
+              type="text"
               placeholder={t('join.secretPlaceholder')}
               value={secretKey}
               onChange={(e) => setSecretKey(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
+              className="bg-[#FFFFFF]"
             />
             <p className="text-[11px] text-[#64617E] mt-1.5 leading-relaxed">
               {t('join.secretHint')}

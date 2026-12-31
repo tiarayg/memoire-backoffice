@@ -3,14 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Mail,
   KeyRound,
-  Lock,
-  Eye,
-  EyeOff,
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { Alert } from '../../components/common/Alert';
+import { InputField } from '../../components/common/InputField';
+import { PasswordInput } from '../../components/common/PasswordInput';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 type Step = 'email' | 'otp' | 'reset' | 'done';
@@ -184,32 +184,25 @@ export const ForgotPasswordPage: React.FC = () => {
               })}
             </div>
 
-            {error && (
-              <div className="mb-4 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
-                {error}
-              </div>
-            )}
+            {error && <Alert className="mb-4">{error}</Alert>}
 
             {infoMessage && step !== 'done' && (
-              <div className="mb-4 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">
+              <Alert variant="success" className="mb-4">
                 {infoMessage}
-              </div>
+              </Alert>
             )}
 
             {/* Step 1: Email */}
             {step === 'email' && (
               <form onSubmit={handleSendOtp} className="space-y-4">
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={t('auth.email')}
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                </div>
+                <InputField
+                  type="email"
+                  required
+                  icon={<Mail className="w-4 h-4" />}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t('auth.email')}
+                />
 
                 <button
                   type="submit"
@@ -225,19 +218,17 @@ export const ForgotPasswordPage: React.FC = () => {
             {/* Step 2: Submit OTP */}
             {step === 'otp' && (
               <form onSubmit={handleSubmitOtp} className="space-y-4">
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    inputMode="numeric"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder={t('auth.otpPlaceholder')}
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm tracking-widest font-mono text-[#292747] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                </div>
+                <InputField
+                  type="text"
+                  required
+                  maxLength={6}
+                  inputMode="numeric"
+                  icon={<KeyRound className="w-4 h-4" />}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder={t('auth.otpPlaceholder')}
+                  className="tracking-widest font-mono placeholder:font-sans placeholder:tracking-normal"
+                />
 
                 <button
                   type="submit"
@@ -265,40 +256,23 @@ export const ForgotPasswordPage: React.FC = () => {
             {/* Step 3: Reset Password */}
             {step === 'reset' && (
               <form onSubmit={handleResetPassword} className="space-y-3.5">
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={t('auth.newPasswordPlaceholder')}
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64617E] hover:text-[#292747] cursor-pointer"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
+                <PasswordInput
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={t('auth.newPasswordPlaceholder')}
+                  visible={showPassword}
+                  onToggleVisible={() => setShowPassword((prev) => !prev)}
+                />
 
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#64617E] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder={t('auth.confirmNewPassword')}
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] transition-colors"
-                  />
-                </div>
+                <PasswordInput
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={t('auth.confirmNewPassword')}
+                  visible={showPassword}
+                  hideToggle
+                />
 
                 <button
                   type="submit"

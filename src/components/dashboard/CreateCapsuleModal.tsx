@@ -7,13 +7,15 @@ import {
   Sparkles,
   Feather,
   ArrowLeft,
-  Eye,
-  EyeOff,
   Image as ImageIcon,
   UserRound,
   UsersRound,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api';
+import { Alert } from '../common/Alert';
+import { InputField } from '../common/InputField';
+import { PasswordInput } from '../common/PasswordInput';
+import { TextareaField } from '../common/TextareaField';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
 interface CreateCapsuleModalProps {
@@ -427,39 +429,25 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {t('create.changeType')}
               </button>
-              {error && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
-                  {error}
-                </div>
-              )}
+              {error && <Alert className="p-3">{error}</Alert>}
 
-              <div>
-                <label className="block text-xs font-medium text-[#292747] mb-1">
-                  {t('create.name')} <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={255}
-                  placeholder={t('create.namePlaceholder')}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
-                />
-              </div>
+              <InputField
+                label={t('create.name')}
+                type="text"
+                required
+                maxLength={255}
+                placeholder={t('create.namePlaceholder')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
 
-              <div>
-                <label className="block text-xs font-medium text-[#292747] mb-1">
-                  {t('create.description')}
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder={t('create.descriptionPlaceholder')}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA] resize-none"
-                />
-              </div>
+              <TextareaField
+                label={t('create.description')}
+                rows={2}
+                placeholder={t('create.descriptionPlaceholder')}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
 
               <div>
                 <input
@@ -517,76 +505,47 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
               </div>
 
               <div className={`grid grid-cols-1 gap-3.5 ${capsuleType === 'group' ? 'sm:grid-cols-2' : ''}`}>
-                <div>
-                  <label className="block text-xs font-medium text-[#292747] mb-1">
-                    {t('create.openingDate')} <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="datetime-local"
-                      required
-                      value={dateOpen}
-                      onChange={(e) => setDateOpen(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] focus:outline-none focus:border-[#7967AA]"
-                    />
-                  </div>
-                </div>
+                <InputField
+                  label={t('create.openingDate')}
+                  type="datetime-local"
+                  required
+                  icon={<Calendar className="w-4 h-4" />}
+                  value={dateOpen}
+                  onChange={(e) => setDateOpen(e.target.value)}
+                />
 
                 {capsuleType === 'group' && (
-                  <div>
-                    <label className="block text-xs font-medium text-[#292747] mb-1">
-                      {t('create.password')} <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-[#64617E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        minLength={4}
-                        placeholder={t('create.passwordPlaceholder')}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((visible) => !visible)}
-                        aria-label={t(
-                          showPassword
-                            ? 'create.hidePassword'
-                            : 'create.showPassword'
-                        )}
-                        aria-pressed={showPassword}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64617E] hover:text-[#292747] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7967AA] rounded-sm"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                    <span className="text-[10px] text-[#64617E]">
-                      {t('create.passwordHint')}
-                    </span>
-                  </div>
+                  <PasswordInput
+                    label={t('create.password')}
+                    required
+                    minLength={4}
+                    placeholder={t('create.passwordPlaceholder')}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    visible={showPassword}
+                    onToggleVisible={() => setShowPassword((visible) => !visible)}
+                    showLabel={t('create.showPassword')}
+                    hideLabel={t('create.hidePassword')}
+                    hint={t('create.passwordHint')}
+                  />
                 )}
               </div>
 
               {capsuleType === 'group' && (
                 <div className="p-3.5 rounded-2xl bg-[#DCD0E9]/20 border border-[#DCD0E9]">
-                  <label className="block text-xs font-medium text-[#292747] mb-1 flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-[#7967AA]" />
-                    {t('create.secretKey')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
+                  <InputField
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-[#7967AA]" />
+                        {t('create.secretKey')}
+                      </span>
+                    }
                     type="text"
                     required
                     placeholder={t('create.secretPlaceholder')}
                     value={secretKey}
                     onChange={(e) => setSecretKey(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] placeholder:text-[#64617E]/60 focus:outline-none focus:border-[#7967AA]"
+                    className="bg-[#FFFFFF]"
                   />
                   <p className="text-[11px] text-[#64617E] mt-1.5 leading-relaxed">
                     {t('create.secretHint')}
