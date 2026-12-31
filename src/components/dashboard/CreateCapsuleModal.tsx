@@ -21,6 +21,7 @@ interface CreateCapsuleModalProps {
   onClose: () => void;
   onSuccess: (capsuleType: CapsuleType) => void;
   defaultEmoticonId: number | null;
+  draftId?: number | null;
 }
 
 const MAX_FILES = 5;
@@ -32,6 +33,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   onClose,
   onSuccess,
   defaultEmoticonId,
+  draftId = null,
 }) => {
   const { language, t } = useLanguage();
   const [capsuleType, setCapsuleType] = useState<CapsuleType | null>(null);
@@ -42,6 +44,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
   const [signature, setSignature] = useState('');
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [existingImageCount, setExistingImageCount] = useState(0);
   const [dateOpen, setDateOpen] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [loading, setLoading] = useState(false);
@@ -58,6 +61,60 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOpen || !draftId) return;
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const { data } = await apiRequest<{
+          capsule: {
+            capsule_type: CapsuleType;
+            name: string;
+            description: string | null;
+            date_open: string | null;
+          };
+          contents: Array<{ images?: Array<{ id: number }> }>;
+        }>(`/capsules/drafts/${draftId}`);
+        if (!active) return;
+        setCapsuleType(data.capsule.capsule_type);
+        setName(data.capsule.name || '');
+        setDescription(data.capsule.description || '');
+        const openingDate = data.capsule.date_open
+          ? new Date(data.capsule.date_open)
+          : null;
+        setDateOpen(
+          !openingDate || Number.isNaN(openingDate.getTime())
+            ? ''
+            : new Date(
+                openingDate.getTime() -
+                  openingDate.getTimezoneOffset() * 60_000
+              )
+                .toISOString()
+                .slice(0, 16)
+        );
+        setExistingImageCount(
+          data.contents.reduce(
+            (total, content) => total + (content.images?.length || 0),
+            0
+          )
+        );
+      } catch (err: unknown) {
+        if (active) {
+          setError(err instanceof Error ? err.message : t('create.failed'));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [draftId, isOpen, setError, t]);
 
   const previewDate = dateOpen ? new Date(dateOpen) : null;
   const hasValidPreviewDate = previewDate && !Number.isNaN(previewDate.getTime());
@@ -81,13 +138,25 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     (capsuleType === 'personal' || password.trim().length >= 4) &&
     Boolean(hasValidPreviewDate) &&
     (capsuleType === 'personal' || secretKey.trim().length > 0) &&
-    (images.length === 0 ||
+    (images.length + existingImageCount === 0 ||
       (description.trim().length > 0 && defaultEmoticonId !== null));
 
   if (!isOpen) return null;
 
   const closeModal = () => {
+    imagePreviews.forEach((url) => URL.revokeObjectURL(url));
+    previewsRef.current = [];
     setCapsuleType(null);
+    setName('');
+    setPassword('');
+    setDescription('');
+    setSignature('');
+    setImages([]);
+    setImagePreviews([]);
+    setExistingImageCount(0);
+    setDateOpen('');
+    setSecretKey('');
+    setShowPassword(false);
     setError(null);
     onClose();
   };
@@ -102,7 +171,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
 
     const oversized = incoming.filter((file) => file.size > MAX_FILE_SIZE_BYTES);
     const validSize = incoming.filter((file) => file.size <= MAX_FILE_SIZE_BYTES);
-    const remainingSlots = MAX_FILES - images.length;
+    const remainingSlots = MAX_FILES - images.length - existingImageCount;
 
     if (remainingSlots <= 0) {
       setError(t('details.maxPhotos', { max: MAX_FILES }));
@@ -140,6 +209,59 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     );
   };
 
+  const buildFormData = () => {
+    const formData = new FormData();
+    formData.append('capsule_type', capsuleType || '');
+    formData.append('name', name.trim());
+    formData.append('description', description.trim());
+    if (dateOpen) {
+      formData.append('date_open', new Date(dateOpen).toISOString());
+    } else if (draftId) {
+      formData.append('date_open', '');
+    }
+    if (capsuleType === 'group') {
+      formData.append('password', password.trim());
+      formData.append('capsule_user_secret_key', secretKey.trim());
+    }
+    if (images.length > 0) {
+      formData.append('emoticon_id', String(defaultEmoticonId));
+      images.forEach((image) => formData.append('images', image));
+    }
+    return formData;
+  };
+
+  const saveDraft = async () => {
+    setError(null);
+    if (!capsuleType) return;
+    if (images.length + existingImageCount > 0 && !description.trim()) {
+      setError(t('create.imageDescriptionRequired'));
+      return;
+    }
+    if (images.length > 0 && defaultEmoticonId === null) {
+      setError(t('details.moodsUnavailable'));
+      return;
+    }
+    setLoading(true);
+    try {
+      const formData = buildFormData();
+      await apiRequest<{ id: number }>(
+        draftId ? `/capsules/drafts/${draftId}` : '/capsules/drafts',
+        {
+          method: draftId ? 'PATCH' : 'POST',
+          body: formData,
+        }
+      );
+      imagePreviews.forEach((url) => URL.revokeObjectURL(url));
+      previewsRef.current = [];
+      onSuccess(capsuleType);
+      closeModal();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('create.failed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -167,7 +289,7 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
       return;
     }
 
-    if (images.length > 0 && !description.trim()) {
+    if (images.length + existingImageCount > 0 && !description.trim()) {
       setError(t('create.imageDescriptionRequired'));
       return;
     }
@@ -180,41 +302,19 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
     setLoading(true);
 
     try {
-      const formData = new FormData();
-      formData.append('capsule_type', capsuleType);
-      formData.append('name', name.trim());
-      if (capsuleType === 'group') {
-        formData.append('password', password.trim());
-      }
-      formData.append('description', description.trim());
-      formData.append('date_open', parsedDate.toISOString());
-      if (capsuleType === 'group') {
-        formData.append('capsule_user_secret_key', secretKey.trim());
-      }
-
-      if (images.length > 0) {
-        formData.append('emoticon_id', String(defaultEmoticonId));
-        images.forEach((image) => formData.append('images', image));
-      }
-
-      await apiRequest('/capsules', {
+      const formData = buildFormData();
+      await apiRequest(
+        draftId ? `/capsules/drafts/${draftId}/seal` : '/capsules',
+        {
         method: 'POST',
         body: formData,
-      });
+        }
+      );
 
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
       previewsRef.current = [];
       onSuccess(capsuleType);
       closeModal();
-      setName('');
-      setPassword('');
-      setDescription('');
-      setSignature('');
-      setImages([]);
-      setImagePreviews([]);
-      setDateOpen('');
-      setSecretKey('');
-      setShowPassword(false);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t('create.failed'));
     } finally {
@@ -246,7 +346,11 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
           </button>
         </div>
 
-        {!capsuleType ? (
+        {draftId && !capsuleType ? (
+          <div className="min-h-0 flex-1 p-8 text-center text-sm text-[#64617E]">
+            {error || t('drafts.loading')}
+          </div>
+        ) : !capsuleType ? (
           <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-8">
             <div className="mx-auto max-w-3xl">
               <div className="mb-6 text-center">
@@ -371,7 +475,9 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
-                  disabled={loading || images.length >= MAX_FILES}
+                  disabled={
+                    loading || images.length + existingImageCount >= MAX_FILES
+                  }
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E8DFD3] bg-white text-xs text-[#64617E] hover:text-[#292747] cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <ImageIcon className="w-4 h-4 text-[#7967AA]" />
@@ -383,6 +489,11 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 <p className="mt-1.5 text-[10px] leading-relaxed text-[#64617E]">
                   {t('create.imageHint')}
                 </p>
+                {existingImageCount > 0 && (
+                  <p className="mt-2 text-[10px] text-[#64617E]">
+                    {t('create.existingImages', { count: existingImageCount })}
+                  </p>
+                )}
                 {imagePreviews.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {imagePreviews.map((src, index) => (
@@ -499,7 +610,15 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 </div>
               )}
 
-              <div className="pt-2 flex items-center justify-end gap-2.5">
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void saveDraft()}
+                  disabled={loading || !capsuleType}
+                  className="px-4 py-2.5 rounded-xl border border-[#DCD0E9] bg-white hover:bg-[#DCD0E9]/30 text-xs font-medium text-[#64617E] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {loading ? t('create.savingDraft') : t('create.saveDraft')}
+                </button>
                 <button
                   type="button"
                   onClick={closeModal}
@@ -515,7 +634,9 @@ export const CreateCapsuleModal: React.FC<CreateCapsuleModalProps> = ({
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   {loading
-                    ? t('create.sealing')
+                    ? draftId
+                      ? t('create.sealing')
+                      : t('create.sealing')
                     : t('create.submit')}
                 </button>
               </div>

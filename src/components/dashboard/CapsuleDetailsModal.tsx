@@ -3,7 +3,6 @@ import {
   X,
   Lock,
   Unlock,
-  Key,
   Calendar,
   CheckCircle2,
   Clock,
@@ -40,10 +39,6 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     index: number;
   } | null>(null);
 
-  // Confirm Open form state
-  const [secretKey, setSecretKey] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const [confirmMessage, setConfirmMessage] = useLanguageMessage();
   const [actionConfirmOpen, setActionConfirmOpen] = useState(false);
   const [actionPending, setActionPending] = useState(false);
 
@@ -80,15 +75,13 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   useEffect(() => {
     if (isOpen && capsuleId) {
       void Promise.resolve().then(() => {
-        setConfirmMessage(null);
-        setSecretKey('');
         setLightboxState(null);
         setActionConfirmOpen(false);
         unlockRefreshAtRef.current = 0;
         void fetchDetails();
       });
     }
-  }, [isOpen, capsuleId, fetchDetails, setConfirmMessage]);
+  }, [isOpen, capsuleId, fetchDetails]);
 
   useEffect(() => {
     if (!isOpen || data?.capsule.is_unlocked) return;
@@ -107,31 +100,6 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   }, [isOpen, data, now, fetchDetails]);
 
   if (!isOpen) return null;
-
-  const handleConfirmOpen = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!capsuleId || !secretKey.trim()) return;
-    setError(null);
-    setConfirming(true);
-
-    try {
-      const res = await apiRequest(`/capsules/${capsuleId}/confirm-open`, {
-        method: 'POST',
-        body: JSON.stringify({ secret_key: secretKey.trim() }),
-      });
-
-      setConfirmMessage(res.message);
-      setSecretKey('');
-      await fetchDetails();
-      onUpdate();
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : t('details.confirmFailed')
-      );
-    } finally {
-      setConfirming(false);
-    }
-  };
 
   const isCapsuleCreator = Boolean(
     data &&
@@ -162,13 +130,10 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
     }
   };
 
-  const canShowContents = Boolean(
-    data?.capsule.is_unlocked &&
-      (data.capsule.capsule_type === 'personal' || data.capsule.is_open)
-  );
+  const canShowContents = Boolean(data?.capsule.is_unlocked);
   const isCapsuleOpen = canShowContents;
   const isReadyToOpen = Boolean(
-    data?.capsule.capsule_type === 'group' &&
+    data &&
       !isCapsuleOpen &&
       now >= new Date(data.capsule.date_open).getTime()
   );
@@ -230,13 +195,6 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
             </div>
           )}
 
-          {confirmMessage && (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{confirmMessage}</span>
-            </div>
-          )}
-
           {loading || (data && data.capsule.id !== capsuleId) ? (
             <div className="py-12 text-center text-[#64617E] text-xs">
               {t('details.loading')}
@@ -252,14 +210,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                           <Unlock className="w-3.5 h-3.5" />
                           {t('capsule.open')}
                         </span>
-                      ) : isReadyToOpen && data.membership.is_confirm_to_open ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DCD0E9] text-[#292747] text-[11px] font-medium">
-                          <Clock className="w-3.5 h-3.5" />
-                          {t('details.waitingOthers')}
-                        </span>
                       ) : isReadyToOpen ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-medium">
-                          <Key className="w-3.5 h-3.5" />
+                          <Clock className="w-3.5 h-3.5" />
                           {t('capsule.ready')}
                         </span>
                       ) : (
@@ -314,11 +267,9 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                           <p className="mt-0.5 text-sm font-medium text-[#292747]">
                             {isCapsuleOpen && canShowContents
                               ? t('capsule.open')
-                              : isReadyToOpen && data.membership.is_confirm_to_open
-                                ? t('details.waitingOthers')
-                                : isReadyToOpen
-                                  ? t('capsule.ready')
-                                  : t('details.stillSealed')}
+                              : isReadyToOpen
+                                ? t('capsule.ready')
+                                : t('details.stillSealed')}
                           </p>
                         </div>
                       </div>
@@ -372,53 +323,6 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
                     <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs leading-relaxed flex items-start gap-2.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <p>{t('details.openCelebration')}</p>
-                    </div>
-                  )}
-
-                  {data.capsule.capsule_type === 'group' &&
-                    isReadyToOpen &&
-                    !data.membership.is_confirm_to_open && (
-                    <div className="p-4 rounded-2xl bg-[#DCD0E9]/30 border border-[#7967AA]/40 space-y-3">
-                      <div className="flex items-center gap-2">
-                        <Key className="w-4 h-4 text-[#7967AA]" />
-                        <h4 className="text-xs font-semibold text-[#292747]">
-                          {t('details.confirmTitle')}
-                        </h4>
-                      </div>
-                      <p className="text-[11px] text-[#64617E]">
-                        {t('details.confirmBody')}
-                      </p>
-                      <form onSubmit={handleConfirmOpen} className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="text"
-                          required
-                          placeholder={t('details.secretPlaceholder')}
-                          value={secretKey}
-                          onChange={(e) => setSecretKey(e.target.value)}
-                          className="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white border border-[#E8DFD3] text-xs sm:text-sm text-[#292747] focus:outline-none focus:border-[#7967AA]"
-                        />
-                        <button
-                          type="submit"
-                          disabled={confirming}
-                          className="px-4 py-2 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium cursor-pointer transition-colors disabled:opacity-50"
-                        >
-                          {confirming ? t('details.processing') : t('details.confirmOpen')}
-                        </button>
-                      </form>
-                    </div>
-                  )}
-
-                  {data.capsule.capsule_type === 'group' &&
-                    isReadyToOpen &&
-                    data.membership.is_confirm_to_open && (
-                    <div className="p-4 rounded-2xl bg-[#DCD0E9]/30 border border-[#7967AA]/40 text-[#292747] text-xs leading-relaxed flex items-start gap-2.5">
-                      <Clock className="w-4 h-4 text-[#7967AA] shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-medium">{t('details.confirmRecorded')}</p>
-                        <p className="text-[#64617E] mt-1">
-                          {t('details.waitingMembers')}
-                        </p>
-                      </div>
                     </div>
                   )}
 

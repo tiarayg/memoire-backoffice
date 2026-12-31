@@ -12,7 +12,6 @@ export interface Emoticon {
 
 export interface CapsuleItem {
   capsule_user_id: number;
-  is_confirm_to_open: boolean;
   capsule: {
     id: number;
     unique_id: string;
@@ -31,7 +30,15 @@ export interface CapsuleItem {
     email: string;
   };
   total_members: number;
-  confirmed_members: number;
+}
+
+export interface CapsuleDraftItem {
+  id: number;
+  capsule_type: 'personal' | 'group';
+  name: string;
+  description: string | null;
+  created_at: string | null;
+  date_open: string | null;
 }
 
 export interface CapsuleContentImage {
@@ -68,7 +75,6 @@ export interface CapsuleDetailsResponse {
   };
   membership: {
     id: number;
-    is_confirm_to_open: boolean;
     is_creator: boolean;
   };
   contents: CapsuleContent[];

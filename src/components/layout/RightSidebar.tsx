@@ -140,13 +140,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                         className="h-9 w-auto shrink-0 object-contain"
                       />
                     )}
-                    {isTimeReached && c.is_confirm_to_open ? (
-                      <span className="text-[10px] text-[#292747] bg-[#DCD0E9]/60 px-2 py-0.5 rounded-full font-medium shrink-0">
-                        {t('right.waitingMembers')}
-                      </span>
-                    ) : isTimeReached ? (
+                    {isTimeReached && !canShowDetails ? (
                       <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-medium shrink-0">
                         {t('right.readyToOpen')}
+                      </span>
+                    ) : canShowDetails ? (
+                      <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-medium shrink-0">
+                        {t('capsule.open')}
                       </span>
                     ) : (
                       <span className="text-[10px] text-[#64617E] flex items-center gap-1 shrink-0">

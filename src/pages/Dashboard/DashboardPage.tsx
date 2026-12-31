@@ -21,6 +21,7 @@ import { SettingsPanel } from '../../components/dashboard/SettingsPanel';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type {
   AnonymousCapsule,
+  CapsuleDraftItem,
   CapsuleItem,
   Emoticon,
   Pagination,
@@ -45,6 +46,7 @@ export const DashboardPage: React.FC = () => {
   const [emoticons, setEmoticons] = useState<Emoticon[]>([]);
   const [anonymousItems, setAnonymousItems] = useState<AnonymousCapsule[]>([]);
   const [capsuleItems, setCapsuleItems] = useState<CapsuleItem[]>([]);
+  const [capsuleDraftItems, setCapsuleDraftItems] = useState<CapsuleDraftItem[]>([]);
   const [wallLoading, setWallLoading] = useState(false);
   const [capsulesLoading, setCapsulesLoading] = useState(false);
   const [adminEmoticonsLoading, setAdminEmoticonsLoading] = useState(false);
@@ -55,8 +57,12 @@ export const DashboardPage: React.FC = () => {
 
   // Modals state
   const [isCreateCapsuleOpen, setIsCreateCapsuleOpen] = useState(false);
+  const [editingDraftId, setEditingDraftId] = useState<number | null>(null);
   const [isJoinCapsuleOpen, setIsJoinCapsuleOpen] = useState(false);
   const [selectedCapsuleId, setSelectedCapsuleId] = useState<number | null>(null);
+  const visibleDrafts = capsuleDraftItems.filter(
+    (draft) => draft.capsule_type === selectedCapsuleType
+  );
 
   // Debounce search query for server-side anonymous wall filtering
   useEffect(() => {
@@ -175,6 +181,15 @@ export const DashboardPage: React.FC = () => {
     [activeTab, debouncedSearch, selectedCapsuleType]
   );
 
+  const fetchCapsuleDrafts = useCallback(async () => {
+    try {
+      const res = await apiRequest<CapsuleDraftItem[]>('/capsules/drafts');
+      setCapsuleDraftItems(res.data || []);
+    } catch (err) {
+      console.error('Failed to load capsule drafts:', err);
+    }
+  }, []);
+
   // Initial load for emoticons
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -193,9 +208,26 @@ export const DashboardPage: React.FC = () => {
     void Promise.resolve().then(() => {
       if (activeTab === 'wall' || activeTab === 'capsules') {
         void fetchCapsules(1);
+        if (activeTab === 'capsules') void fetchCapsuleDrafts();
       }
     });
-  }, [activeTab, fetchCapsules]);
+  }, [activeTab, fetchCapsules, fetchCapsuleDrafts]);
+
+  useEffect(() => {
+    if (activeTab !== 'capsules') return;
+    const nextOpeningTime = capsuleItems.reduce<number | null>((next, item) => {
+      const openingTime = new Date(item.capsule.date_open).getTime();
+      if (item.capsule.is_unlocked || openingTime <= Date.now()) return next;
+      return next === null ? openingTime : Math.min(next, openingTime);
+    }, null);
+    if (nextOpeningTime === null) return;
+
+    const timeoutId = window.setTimeout(
+      () => void fetchCapsules(1, selectedCapsuleType),
+      Math.max(0, nextOpeningTime - Date.now() + 250)
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [activeTab, capsuleItems, fetchCapsules, selectedCapsuleType]);
 
   // Refresh handler
   const handleRefresh = () => {
@@ -203,6 +235,7 @@ export const DashboardPage: React.FC = () => {
       void fetchAnonymousWall(1);
     } else if (activeTab === 'capsules') {
       void fetchCapsules();
+      void fetchCapsuleDrafts();
     } else {
       setEmoticonsRefreshKey((k) => k + 1);
     }
@@ -213,6 +246,11 @@ export const DashboardPage: React.FC = () => {
     setSelectedCapsuleType(capsuleType);
     setCapsuleItems([]);
     setCapsulesPagination(null);
+  };
+
+  const openCreateCapsule = () => {
+    setEditingDraftId(null);
+    setIsCreateCapsuleOpen(true);
   };
 
   const handleAnonymousPostSuccess = (created?: AnonymousCapsule) => {
@@ -248,7 +286,7 @@ export const DashboardPage: React.FC = () => {
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
-          onOpenCreateCapsule={() => setIsCreateCapsuleOpen(true)}
+          onOpenCreateCapsule={openCreateCapsule}
           onOpenJoinCapsule={() => setIsJoinCapsuleOpen(true)}
         />
 
@@ -375,7 +413,7 @@ export const DashboardPage: React.FC = () => {
               <ComposerCard
                 emoticons={emoticons}
                 onPostSuccess={handleAnonymousPostSuccess}
-                onRequestCreateCapsule={() => setIsCreateCapsuleOpen(true)}
+                onRequestCreateCapsule={openCreateCapsule}
               />
 
               {/* Feed Items */}
@@ -456,7 +494,7 @@ export const DashboardPage: React.FC = () => {
                   </button>}
                   <button
                     type="button"
-                    onClick={() => setIsCreateCapsuleOpen(true)}
+                    onClick={openCreateCapsule}
                     className="px-3.5 py-2 rounded-xl bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -464,6 +502,52 @@ export const DashboardPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {visibleDrafts.length > 0 && (
+                <section className="border-b border-[#E8DFD3] bg-[#DCD0E9]/10 p-4 sm:p-5">
+                  <div className="mb-3">
+                    <h3 className="font-serif text-base font-medium text-[#292747]">
+                      {t(
+                        selectedCapsuleType === 'personal'
+                          ? 'drafts.personalTitle'
+                          : 'drafts.groupTitle'
+                      )}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#64617E]">
+                      {t('drafts.subtitle')}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {visibleDrafts.map((draft) => (
+                      <button
+                        key={draft.id}
+                        type="button"
+                        onClick={() => {
+                          setEditingDraftId(draft.id);
+                          setIsCreateCapsuleOpen(true);
+                        }}
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[#DCD0E9] bg-white/80 p-3 text-left transition-colors hover:bg-white"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-serif text-sm font-medium text-[#292747]">
+                            {draft.name || t('drafts.untitled')}
+                          </span>
+                          <span className="mt-1 block text-[10px] text-[#64617E]">
+                            {t(
+                              draft.capsule_type === 'personal'
+                                ? 'capsule.personal'
+                                : 'capsule.group'
+                            )}
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-[#DCD0E9]/40 px-2.5 py-1 text-[10px] font-medium text-[#5B4C87]">
+                          {t('drafts.continue')}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               {/* Capsules List */}
               {capsulesLoading && capsuleItems.length === 0 ? (
@@ -482,7 +566,7 @@ export const DashboardPage: React.FC = () => {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setIsCreateCapsuleOpen(true)}
+                    onClick={openCreateCapsule}
                     className="mt-2 px-4 py-2 rounded-full bg-[#5E7A63] hover:bg-[#4E6752] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -490,7 +574,7 @@ export const DashboardPage: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-5">
+                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-5 xl:grid-cols-3">
                   {capsuleItems.map((item) => (
                     <CapsuleCard
                       key={item.capsule.id}
@@ -542,18 +626,23 @@ export const DashboardPage: React.FC = () => {
           onSelectMoodFilter={setSelectedMoodFilter}
           capsules={capsuleItems}
           onOpenCapsuleDetails={(id) => setSelectedCapsuleId(id)}
-          onOpenCreateCapsule={() => setIsCreateCapsuleOpen(true)}
+          onOpenCreateCapsule={openCreateCapsule}
         />}
       </div>
 
       {/* Modals */}
       <CreateCapsuleModal
         isOpen={isCreateCapsuleOpen}
-        onClose={() => setIsCreateCapsuleOpen(false)}
+        draftId={editingDraftId}
+        onClose={() => {
+          setIsCreateCapsuleOpen(false);
+          setEditingDraftId(null);
+        }}
         defaultEmoticonId={emoticons[0]?.id ?? null}
         onSuccess={(capsuleType) => {
           setActiveTab('capsules');
           handleCapsuleTypeChange(capsuleType);
+          void fetchCapsuleDrafts();
           if (activeTab === 'capsules' && selectedCapsuleType === capsuleType) {
             void fetchCapsules(1, capsuleType);
           }
