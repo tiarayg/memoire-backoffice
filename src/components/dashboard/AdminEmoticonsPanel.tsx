@@ -10,7 +10,7 @@ import {
   ChevronRight,
   Smile,
 } from 'lucide-react';
-import { apiRequest } from '../../services/api';
+import { emoticonService } from '../../services/emoticonService';
 import type { Emoticon, Pagination } from '../../types';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
 
@@ -55,17 +55,11 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
       onLoadingChange?.(true);
       setError(null);
       try {
-        const params = new URLSearchParams({
-          page: String(targetPage),
-          limit: '10',
+        const res = await emoticonService.list({
+          page: targetPage,
+          limit: 10,
+          search: searchTerm,
         });
-        if (searchTerm.trim()) {
-          params.set('search', searchTerm.trim());
-        }
-        const res = await apiRequest<{
-          items: Emoticon[];
-          pagination: Pagination;
-        }>(`/emoticons?${params.toString()}`);
         setItems(res.data?.items || []);
         setPagination(res.data?.pagination || null);
       } catch (err: unknown) {
@@ -114,10 +108,7 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
     setError(null);
     setCreating(true);
     try {
-      await apiRequest<Emoticon>('/emoticons', {
-        method: 'POST',
-        body: JSON.stringify({ name: newName.trim() }),
-      });
+      await emoticonService.create(newName);
       setNewName('');
       showTempFeedback(t('admin.addSuccess'));
       if (page !== 1) {
@@ -147,10 +138,7 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
     setError(null);
     setSavingEdit(true);
     try {
-      await apiRequest<Emoticon>(`/emoticons/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ name: editingName.trim() }),
-      });
+      await emoticonService.update(id, editingName);
       setEditingId(null);
       setEditingName('');
       showTempFeedback(t('admin.updateSuccess'));
@@ -170,7 +158,7 @@ export const AdminEmoticonsPanel: React.FC<AdminEmoticonsPanelProps> = ({
     setError(null);
     setDeletingId(id);
     try {
-      await apiRequest(`/emoticons/${id}`, { method: 'DELETE' });
+      await emoticonService.delete(id);
       setConfirmDeleteId(null);
       showTempFeedback(t('admin.deleteSuccess'));
       if (items.length === 1 && page > 1) {

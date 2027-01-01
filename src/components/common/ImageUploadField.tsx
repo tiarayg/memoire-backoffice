@@ -1,6 +1,47 @@
 import React, { useRef } from 'react';
 import { Image as ImageIcon, X } from 'lucide-react';
 
+export interface ImagePreviewGridProps {
+  previews: string[];
+  onRemoveImage: (index: number) => void;
+  removeLabel: string;
+  previewAlt: (index: number) => string;
+  className?: string;
+}
+
+export const ImagePreviewGrid: React.FC<ImagePreviewGridProps> = ({
+  previews,
+  onRemoveImage,
+  removeLabel,
+  previewAlt,
+  className = 'mt-2 flex flex-wrap gap-2',
+}) => {
+  if (previews.length === 0) return null;
+
+  return (
+    <div className={className}>
+      {previews.map((src, index) => (
+        <div key={src} className="relative">
+          <img
+            src={src}
+            alt={previewAlt(index)}
+            className="h-16 w-16 rounded-xl border border-[#E8DFD3] object-cover"
+          />
+          <button
+            type="button"
+            onClick={() => onRemoveImage(index)}
+            title={removeLabel}
+            aria-label={removeLabel}
+            className="absolute -right-1.5 -top-1.5 rounded-full bg-black/70 p-1 text-white transition-colors hover:bg-black cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export interface ImageUploadFieldProps {
   buttonLabel: React.ReactNode;
   hint?: React.ReactNode;
@@ -63,28 +104,12 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
       {existingLabel && (
         <p className="mt-2 text-[10px] text-[#64617E]">{existingLabel}</p>
       )}
-      {previews.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {previews.map((src, index) => (
-            <div key={src} className="relative">
-              <img
-                src={src}
-                alt={previewAlt(index)}
-                className="h-16 w-16 rounded-xl border border-[#E8DFD3] object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => onRemoveImage(index)}
-                title={removeLabel}
-                aria-label={removeLabel}
-                className="absolute -right-1.5 -top-1.5 rounded-full bg-black/70 p-1 text-white transition-colors hover:bg-black cursor-pointer"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      <ImagePreviewGrid
+        previews={previews}
+        onRemoveImage={onRemoveImage}
+        removeLabel={removeLabel}
+        previewAlt={previewAlt}
+      />
     </div>
   );
 };

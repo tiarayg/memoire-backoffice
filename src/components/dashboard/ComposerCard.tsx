@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Image as ImageIcon, Smile, X, Send } from 'lucide-react';
+import { Image as ImageIcon, Smile, Send } from 'lucide-react';
 import { anonymousService } from '../../services/anonymousService';
 import { Alert } from '../common/Alert';
+import { ImagePreviewGrid } from '../common/ImageUploadField';
 import { useAuth } from '../../context/AuthContext';
 import type { AnonymousCapsule, Emoticon } from '../../types';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
@@ -200,26 +201,13 @@ export const ComposerCard: React.FC<ComposerCardProps> = ({
           </div>
 
           {/* Image Previews */}
-          {imagePreviews.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-2">
-              {imagePreviews.map((url, i) => (
-                <div key={url} className="relative group">
-                  <img
-                    src={url}
-                    alt={t('composer.preview')}
-                    className="w-16 h-16 object-cover rounded-xl border border-[#E8DFD3]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeImage(i)}
-                    className="absolute -top-1.5 -right-1.5 bg-black/70 hover:bg-black text-white p-1 rounded-full transition-colors cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <ImagePreviewGrid
+            previews={imagePreviews}
+            onRemoveImage={removeImage}
+            removeLabel={t('details.removeAttachment')}
+            previewAlt={() => t('composer.preview')}
+            className="flex flex-wrap gap-2 pt-2"
+          />
 
           {/* Bottom Bar: Action Buttons & Post Button */}
           <div className="flex items-center justify-between pt-2 border-t border-[#E8DFD3]/60">

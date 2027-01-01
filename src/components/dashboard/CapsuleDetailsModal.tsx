@@ -12,6 +12,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { capsuleService } from '../../services/capsuleService';
+import { Modal } from '../common/Modal';
 import { ImageLightbox, type LightboxImageItem } from '../common/ImageLightbox';
 import type { CapsuleDetailsResponse } from '../../types';
 import { useLanguage, useLanguageMessage } from '../../i18n/LanguageContext';
@@ -146,8 +147,13 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#292747]/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-[#FDFBF7] border border-[#E8DFD3] rounded-3xl w-full max-w-6xl min-w-0 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        maxWidthClassName="max-w-6xl"
+        panelClassName="min-w-0 max-h-[92vh]"
+      >
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#E8DFD3] flex items-center justify-between bg-[#FAF6F0]">
           <div className="min-w-0 flex-1">
@@ -479,7 +485,7 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
             </>
           ) : null}
         </div>
-      </div>
+      </Modal>
 
       {/* Image Lightbox Modal */}
       {lightboxState && (
@@ -489,6 +495,6 @@ export const CapsuleDetailsModal: React.FC<CapsuleDetailsModalProps> = ({
           onClose={() => setLightboxState(null)}
         />
       )}
-    </div>
+    </>
   );
 };

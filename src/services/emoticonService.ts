@@ -1,9 +1,25 @@
 import { apiRequest } from './api';
-import type { Emoticon } from '../types';
+import type { Emoticon, Pagination } from '../types';
+
+export interface EmoticonListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+}
 
 export const emoticonService = {
-  list() {
-    return apiRequest<Emoticon[]>('/emoticons');
+  list({ page = 1, limit = 10, search = '' }: EmoticonListQuery = {}) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    if (search.trim()) {
+      params.set('search', search.trim());
+    }
+    return apiRequest<{
+      items: Emoticon[];
+      pagination: Pagination;
+    }>(`/emoticons?${params.toString()}`);
   },
 
   create(name: string) {
